@@ -29,7 +29,7 @@
   },
   "dependencies": {
     "@fortawesome/fontawesome-free": "^7.3.1",
-    "@fullcalendar/core": "^6.1.21",
+    "@fullcalendar/core": "^7.1.5",
     "@fullcalendar/daygrid": "^6.1.22",
     "@fullcalendar/list": "^6.1.22",
     "@fullcalendar/multimonth": "^6.1.22",
