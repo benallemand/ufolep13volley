@@ -2,27 +2,35 @@ import {url} from '../../../utils/basePath.js';
 
 export default {
     template: `
-      <div>
-        <div class="flex justify-center">
-          <a :href="$url('/')" class="center">
-            <img alt="Ufolep" src="../images/logo-2026.png" style="max-height:150px;">
+      <div class="bg-base-100 border-b border-base-content/10">
+        <div v-if="isActingAs" class="bg-warning/15 border-b border-warning/40">
+          <div class="max-w-6xl mx-auto px-4 py-2 flex flex-wrap items-center gap-2 text-sm">
+            <span><i class="fas fa-user-secret mr-2"></i>Vous gérez l'équipe en tant que <strong>{{ user?.login }}</strong></span>
+            <button class="btn btn-sm btn-ghost" @click="switchBackToClub">
+              <i class="fas fa-arrow-left mr-1"></i>Revenir au compte club
+            </button>
+          </div>
+        </div>
+        <div class="navbar max-w-6xl mx-auto px-4 gap-1 flex-wrap">
+          <a :href="$url('/')" class="mr-2 shrink-0" aria-label="UFOLEP 13 Volley-ball, retour au site">
+            <img alt="UFOLEP 13 Volley-ball" src="../images/logo-2026.png" class="h-16 w-auto">
           </a>
-        </div>
-        <div v-if="isActingAs" class="alert alert-warning flex flex-wrap justify-center items-center gap-2 my-2">
-          <span><i class="fas fa-user-secret mr-2"></i>Vous gérez l'équipe en tant que <strong>{{ user?.login }}</strong></span>
-          <button class="btn btn-sm btn-neutral" @click="switchBackToClub">
-            <i class="fas fa-arrow-left mr-1"></i>revenir au compte club
+          <button type="button" class="btn btn-ghost ml-auto xl:hidden" data-testid="nav-toggle"
+                  :aria-expanded="menuOpen ? 'true' : 'false'" aria-controls="team-leader-nav-links"
+                  @click="menuOpen = !menuOpen">
+            <i class="fas mr-2" :class="menuOpen ? 'fa-xmark' : 'fa-bars'"/>Menu
           </button>
-        </div>
-        <div class="navbar bg-base-100 shadow-xs flex flex-wrap justify-center gap-2">
+          <div id="team-leader-nav-links" :class="menuOpen ? 'flex' : 'hidden'"
+               class="w-full flex-col items-stretch gap-1 pb-2 max-xl:[&_.btn]:justify-start [&_.btn]:shrink-0
+                      xl:flex xl:flex-row xl:flex-wrap xl:items-center xl:w-auto xl:flex-1 xl:pb-0">
             <a :href="$url('/')" class="btn btn-ghost">
-              <span><i class="mr-2 fas fa-arrow-left"></i>retour</span>
+              <span><i class="mr-2 fas fa-arrow-left"></i>Retour au site</span>
             </a>
 
             <!-- Compte rattaché à plusieurs clubs : club courant des écrans club -->
             <div v-if="clubs.length > 1" class="dropdown">
               <div tabindex="0" role="button" class="btn btn-ghost">
-                <span><i class="mr-2 fas fa-people-group"></i>club: {{ currentClub?.nom }}<i class="ml-1 fas fa-chevron-down"/></span>
+                <span><i class="mr-2 fas fa-people-group"></i>Club : {{ currentClub?.nom }}<i class="ml-1 fas fa-chevron-down"/></span>
               </div>
               <ul tabindex="0"
                   class="dropdown-content menu bg-base-100 rounded-box z-50 mt-3 w-72 p-2 shadow-sm max-h-96 overflow-y-auto">
@@ -38,9 +46,9 @@ export default {
                  propres au compte), y compris celles sans compte responsable -->
             <div v-if="selectableTeams.length > 0" class="dropdown">
               <div tabindex="0" role="button" :class="currentTeam ? 'btn btn-ghost' : 'btn btn-primary'">
-                <span><i class="mr-2 fas fa-user"></i>
-                  <template v-if="currentTeam">équipe: {{ currentTeam.nom_equipe }}</template>
-                  <template v-else>choisir une équipe</template>
+                <span><i class="mr-2 fas fa-shirt"></i>
+                  <template v-if="currentTeam">Équipe : {{ currentTeam.nom_equipe }}</template>
+                  <template v-else>Choisir une équipe</template>
                   <i class="ml-1 fas fa-chevron-down"/></span>
               </div>
               <ul tabindex="0"
@@ -77,97 +85,101 @@ export default {
             <template v-if="isTeamLeader">
               <div class="dropdown">
                 <div tabindex="0" role="button" class="btn btn-ghost">
-                  <span>gestion<i class="ml-1 fas fa-chevron-down"/></span>
+                  <span><i class="mr-2 fas fa-users"></i>Gestion<i class="ml-1 fas fa-chevron-down"/></span>
                 </div>
                 <ul
                     tabindex="0"
                     class="dropdown-content menu bg-base-100 rounded-box z-50 mt-3 w-52 p-2 shadow-sm">
                   <li>
-                    <router-link to="/players"><span><i class="mr-2 fas fa-user"></i>effectif</span></router-link>
+                    <router-link to="/players"><span><i class="mr-2 fas fa-users"></i>Effectif</span></router-link>
                   </li>
                   <li>
-                    <router-link to="/timeslots"><span><i class="mr-2 fas fa-clock"></i>créneaux</span></router-link>
+                    <router-link to="/timeslots"><span><i class="mr-2 fas fa-clock"></i>Créneaux</span></router-link>
                   </li>
                 </ul>
               </div>
               <div class="dropdown">
                 <div tabindex="0" role="button" class="btn btn-ghost">
-                  <span>infos<i class="ml-1 fas fa-chevron-down"/></span>
+                  <span><i class="mr-2 fas fa-circle-info"></i>Infos<i class="ml-1 fas fa-chevron-down"/></span>
                 </div>
                 <ul
                     tabindex="0"
-                    class="dropdown-content menu bg-base-100 rounded-box z-50 mt-3 w-52 p-2 shadow-sm">
-                  <li><a :href="$url('/rest/action.php/team/download_calendar')"><span><i class="mr-2 fas fa-download"></i>calendrier</span></a>
+                    class="dropdown-content menu bg-base-100 rounded-box z-50 mt-3 w-60 p-2 shadow-sm">
+                  <li><a :href="$url('/rest/action.php/team/download_calendar')"><span><i class="mr-2 fas fa-download"></i>Calendrier (fichier)</span></a>
                   </li>
                   <li>
-                    <router-link to="/team"><span><i class="mr-2 fas fa-edit"></i>coordonnées</span></router-link>
+                    <router-link to="/team"><span><i class="mr-2 fas fa-address-card"></i>Coordonnées</span></router-link>
                   </li>
                   <li>
-                    <router-link to="/history"><span><i class="mr-2 fas fa-calendar"></i>historique</span></router-link>
+                    <router-link to="/history"><span><i class="mr-2 fas fa-clock-rotate-left"></i>Historique</span></router-link>
                   </li>
                 </ul>
               </div>
               <div class="dropdown">
                 <div tabindex="0" role="button" class="btn btn-ghost">
-                  <span>matchs<i class="ml-1 fas fa-chevron-down"/></span>
+                  <span><i class="mr-2 fas fa-volleyball"></i>Matchs<i class="ml-1 fas fa-chevron-down"/></span>
                 </div>
                 <ul
                     tabindex="0"
                     class="dropdown-content menu bg-base-100 rounded-box z-50 mt-3 w-52 p-2 shadow-sm">
                   <li>
-                    <router-link to="/team_matchs"><span><i class="fas fa-volleyball mr-2"></i>
-                      equipe</span></router-link>
+                    <router-link to="/team_matchs"><span><i class="fas fa-shirt mr-2"></i>De l'équipe</span></router-link>
                   </li>
                   <li>
-                    <router-link to="/club_matchs"><span><i class="fas fa-volleyball mr-2"></i>club</span>
+                    <router-link to="/club_matchs"><span><i class="fas fa-people-group mr-2"></i>Du club</span>
                     </router-link>
                   </li>
                   <li>
-                    <router-link to="/calendar"><span><i class="fas fa-calendar-days mr-2"></i>calendrier</span>
+                    <router-link to="/calendar"><span><i class="fas fa-calendar-days mr-2"></i>Calendrier</span>
                     </router-link>
                   </li>
                 </ul>
               </div>
               <router-link to="/messages" class="btn btn-ghost relative">
-                <span><i class="mr-2 fas fa-envelope"></i>messages</span>
-                <span v-if="unreadCount > 0" class="badge badge-error badge-xs absolute -top-1 -right-1">{{ unreadCount }}</span>
+                <span><i class="mr-2 fas fa-envelope"></i>Messages</span>
+                <span v-if="unreadCount > 0" class="badge badge-info badge-xs absolute -top-1 -right-1"
+                      :title="unreadCount + ' non lu(s)'">{{ unreadCount }}</span>
               </router-link>
             </template>
 
             <!-- Menu club-wide : visible seulement pour le responsable de club -->
             <div v-if="isClubLeader" class="dropdown">
               <div tabindex="0" role="button" class="btn btn-ghost">
-                <span><i class="mr-2 fas fa-people-group"></i>gestion club<i class="ml-1 fas fa-chevron-down"/></span>
+                <span><i class="mr-2 fas fa-people-group"></i>Gestion du club<i class="ml-1 fas fa-chevron-down"/></span>
               </div>
               <ul
                   tabindex="0"
-                  class="dropdown-content menu bg-base-100 rounded-box z-50 mt-3 w-60 p-2 shadow-sm">
+                  class="dropdown-content menu bg-base-100 rounded-box z-50 mt-3 w-64 p-2 shadow-sm">
                 <li>
-                  <router-link to="/club_registrations"><span><i class="mr-2 fas fa-file-signature"></i>inscriptions</span></router-link>
+                  <router-link to="/club_registrations"><span><i class="mr-2 fas fa-file-signature"></i>Inscriptions</span></router-link>
                 </li>
                 <li>
-                  <router-link to="/club_gymnasium_closures"><span><i class="mr-2 fas fa-lock"></i>fermetures gymnases</span></router-link>
+                  <router-link to="/club_gymnasium_closures"><span><i class="mr-2 fas fa-lock"></i>Fermetures de gymnases</span></router-link>
                 </li>
                 <li>
-                  <router-link to="/club_team_unavailability"><span><i class="mr-2 fas fa-ban"></i>indispos équipes</span></router-link>
+                  <router-link to="/club_team_unavailability"><span><i class="mr-2 fas fa-ban"></i>Indisponibilités des équipes</span></router-link>
                 </li>
                 <li>
-                  <router-link to="/club_team_leaders"><span><i class="mr-2 fas fa-user-gear"></i>comptes responsables</span></router-link>
+                  <router-link to="/club_team_leaders"><span><i class="mr-2 fas fa-user-gear"></i>Comptes responsables</span></router-link>
                 </li>
               </ul>
             </div>
 
-            <router-link to="/preferences" class="btn btn-ghost">
-              <span><i class="mr-2 fas fa-gear"></i>préférences</span>
-            </router-link>
-            <a :href="$url('/rest/action.php/usermanager/logout')" class="btn btn-error">
-              <span><i class="mr-2 fas fa-right-from-bracket"/>déconnexion</span>
-            </a>
+            <div class="flex flex-col xl:flex-row gap-1 xl:ml-auto">
+              <router-link to="/preferences" class="btn btn-ghost">
+                <span><i class="mr-2 fas fa-gear"></i>Préférences</span>
+              </router-link>
+              <a :href="$url('/rest/action.php/usermanager/logout')" class="btn btn-ghost">
+                <span><i class="mr-2 fas fa-right-from-bracket"/>Déconnexion</span>
+              </a>
+            </div>
+          </div>
         </div>
       </div>`,
     data() {
         return {
             user: null,
+            menuOpen: false,
             unreadCount: 0,
             isClubLeader: false,
             isTeamLeader: false,
@@ -298,6 +310,7 @@ export default {
     watch: {
         $route() {
             document.activeElement?.blur();
+            this.menuOpen = false;
         }
     },
     created() {

@@ -115,14 +115,16 @@ export default {
         }
     },
     template: `
-      <div class="container mx-auto p-4">
+      <div class="min-h-screen bg-base-200">
         <div v-if="isLoading" class="flex justify-center items-center min-h-screen">
           <div class="loading loading-spinner loading-lg"></div>
           <span class="ml-2">Vérification de l'authentification...</span>
         </div>
         <div v-else-if="isAuthenticated">
           <team-leader-navbar></team-leader-navbar>
-          <router-view></router-view>
+          <main class="max-w-6xl mx-auto p-4">
+            <router-view></router-view>
+          </main>
         </div>
         <div v-else class="flex justify-center items-center min-h-screen">
           <div class="alert alert-warning">
