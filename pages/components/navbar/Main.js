@@ -2,13 +2,19 @@ import {url} from '../../../utils/basePath.js';
 
 export default {
     template: `
-      <div>
-        <div class="flex justify-center">
-          <a :href="$url('/')" class="center">
-            <img alt="Ufolep" src="../images/logo-2026.png" style="max-height:200px;">
+      <div class="bg-base-100 border-b border-base-content/10">
+        <div class="navbar max-w-6xl mx-auto px-4 gap-1 flex-wrap">
+          <a :href="$url('/')" class="mr-2 shrink-0" aria-label="UFOLEP 13 Volley-ball, accueil">
+            <img alt="UFOLEP 13 Volley-ball" src="../images/logo-2026.png" class="h-16 w-auto">
           </a>
-        </div>
-        <div class="navbar bg-base-100 shadow-xs flex flex-wrap justify-center gap-2">
+          <button type="button" class="btn btn-ghost ml-auto xl:hidden" data-testid="nav-toggle"
+                  :aria-expanded="menuOpen ? 'true' : 'false'" aria-controls="nav-links"
+                  @click="menuOpen = !menuOpen">
+            <i class="fas mr-2" :class="menuOpen ? 'fa-xmark' : 'fa-bars'"/>Menu
+          </button>
+          <div id="nav-links" :class="menuOpen ? 'flex' : 'hidden'"
+               class="w-full flex-col items-stretch gap-1 pb-2 max-xl:[&_.btn]:justify-start [&_.btn]:shrink-0
+                      xl:flex xl:flex-row xl:flex-wrap xl:items-center xl:w-auto xl:flex-1 xl:pb-0">
           <a :href="$url('/')" class="btn btn-ghost">
             <span><i class="mr-2 fas fa-home"/>Accueil</span>
           </a>
@@ -21,7 +27,7 @@ export default {
                 <li class="menu-title">{{ group.libelle }}</li>
                 <li v-for="division in group.divisions" :key="division.code_competition+division.division">
                   <router-link :to="'/divisions/'+division.code_competition+'/'+ division.division">
-                    division {{ division.division }}
+                    Division {{ division.division }}
                   </router-link>
                 </li>
               </template>
@@ -29,7 +35,7 @@ export default {
           </div>
           <div class="dropdown">
             <div tabindex="0" role="button" class="btn btn-ghost">
-              <span><i class="fas fa-calendar mr-2"/>Coupes<i class="ml-1 fas fa-chevron-down"/></span>
+              <span><i class="fas fa-trophy mr-2"/>Coupes<i class="ml-1 fas fa-chevron-down"/></span>
             </div>
             <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-50 mt-3 w-56 p-2 shadow-sm">
               <li>
@@ -103,65 +109,65 @@ export default {
             <ul tabindex="0" class="dropdown-content menu bg-base-100 rounded-box z-50 mt-3 w-64 p-2 shadow-sm">
               <li>
                 <router-link :to="'/week-matchs'">
-                  <i class="fas fa-fire mr-2"/>matchs de la semaine
+                  <i class="fas fa-calendar-week mr-2"/>Matchs de la semaine
                 </router-link>
               </li>
               <li>
                 <router-link :to="'/last-results'">
-                  <i class="fas fa-fire mr-2"/>derniers résultats
+                  <i class="fas fa-flag-checkered mr-2"/>Derniers résultats
                 </router-link>
               </li>
               <li>
                 <router-link :to="'/hall-of-fame'">
-                  <i class="fas fa-dollar-sign mr-2"/>palmarès
+                  <i class="fas fa-medal mr-2"/>Palmarès
                 </router-link>
               </li>
               <li>
                 <router-link :to="'/archives'">
-                  <i class="fas fa-box-archive mr-2"/>archives des classements
+                  <i class="fas fa-box-archive mr-2"/>Archives des classements
                 </router-link>
               </li>
               <li>
                 <router-link :to="'/teams'">
-                  <i class="fas fa-book mr-2"/>annuaire
+                  <i class="fas fa-address-book mr-2"/>Annuaire
                 </router-link>
               </li>
               <li>
                 <router-link :to="'/gymnasiums'">
-                  <i class="fas fa-map mr-2"/>gymnases
+                  <i class="fas fa-map mr-2"/>Gymnases
                 </router-link>
               </li>
               <li>
                 <a href="https://docs.google.com/document/d/1jhAsF6npsuR7Qgf9v0Yw_30NT26Mz4sjTlSrYvyDnGQ/edit?usp=sharing"
-                   target="_blank"><i class="fas fa-info-circle mr-2"/>Tuto Responsable
+                   target="_blank"><i class="fas fa-book-open mr-2"/>Tuto responsable
                   d'équipe</a></li>
               <li>
                 <router-link :to="'/information'">
-                  <i class="fas fa-info-circle mr-2"/>infos utiles
+                  <i class="fas fa-circle-info mr-2"/>Infos utiles
                 </router-link>
               </li>
               <li>
                 <router-link :to="'/commission'">
-                  <i class="fas fa-certificate mr-2"/>commission
+                  <i class="fas fa-users mr-2"/>Commission
                 </router-link>
               </li>
               <li>
                 <router-link :to="'/contact'" data-testid="nav-contact">
-                  <i class="fas fa-envelope mr-2"/>contacter la commission
+                  <i class="fas fa-envelope mr-2"/>Contacter la commission
                 </router-link>
               </li>
               <li>
                 <router-link :to="'/accident'">
-                  <i class="fas fa-hospital mr-2"/>déclaration de sinistre
+                  <i class="fas fa-kit-medical mr-2"/>Déclaration de sinistre
                 </router-link>
               </li>
               <li>
                 <router-link :to="'/web-sites'">
-                  <i class="fas fa-home mr-2"/>sites web des clubs
+                  <i class="fas fa-globe mr-2"/>Sites web des clubs
                 </router-link>
               </li>
               <li>
-                <a href="https://cd.ufolep.org/bouchesdurhone/" target="_blank"><i class="fas fa-link mr-2"/>site de
+                <a href="https://cd.ufolep.org/bouchesdurhone/" target="_blank"><i class="fas fa-link mr-2"/>Site de
                   l'UFOLEP 13</a>
               </li>
               <li class="menu-title">Règlements</li>
@@ -178,8 +184,9 @@ export default {
               </li>
             </ul>
           </div>
+          <div class="flex flex-col xl:flex-row xl:flex-wrap xl:items-center gap-1 xl:ml-auto">
           <div v-if="isActingAs" class="flex gap-1 items-center">
-            <div class="badge badge-warning gap-2 animate-pulse">
+            <div class="badge badge-warning gap-2">
               <i class="fas fa-user-secret"/>
               Mode: {{ this.user.login }}
             </div>
@@ -187,37 +194,40 @@ export default {
               <i class="fas fa-arrow-left mr-1"/>Retour Admin
             </button>
           </div>
-          <div v-if="isConnected" class="flex gap-1">
-            <a class="btn btn-primary"
+          <div v-if="isConnected" class="flex flex-col xl:flex-row gap-1">
+            <a class="btn btn-ghost"
                v-if="user.is_admin && !isActingAs"
                :href="$url('/admin/')">
-              <span><i class="fas fa-gear mr-2"/>administration</span>
+              <span><i class="fas fa-gear mr-2"/>Administration</span>
             </a>
-            <a class="btn btn-primary"
+            <a class="btn btn-ghost"
                v-if="user.is_team_leader || user.is_club_leader || isActingAs"
                :href="$url('/pages/my_page.html')">
               <span><i class="fas fa-user mr-2"/>{{ this.user.login }}</span>
             </a>
-            <a class="btn btn-error" :href="$url('/rest/action.php/usermanager/logout')">
-              <span><i class="fas fa-right-from-bracket mr-2"/>déconnexion</span>
+            <a class="btn btn-ghost" :href="$url('/rest/action.php/usermanager/logout')">
+              <span><i class="fas fa-right-from-bracket mr-2"/>Déconnexion</span>
             </a>
           </div>
           <div v-if="!isConnected" class="flex gap-1">
             <router-link :to="'/login'">
-              <a class="btn btn-info">
-                <span><i class="fas fa-right-to-bracket mr-2"/>connexion</span>
+              <a class="btn btn-ghost">
+                <span><i class="fas fa-right-to-bracket mr-2"/>Connexion</span>
               </a>
             </router-link>
           </div>
-          <a class="btn btn-secondary" :href="$url('/register.php')">
-            <span><i class="fas fa-user-plus mr-2"/>inscrire une équipe</span>
+          <a class="btn btn-accent" :href="$url('/register.php')">
+            <span><i class="fas fa-user-plus mr-2"/>Inscrire une équipe</span>
           </a>
+          </div>
+          </div>
         </div>
       </div>`,
     data() {
         return {
             divisions: [],
             user: null,
+            menuOpen: false,
         };
     },
     computed: {
@@ -301,6 +311,7 @@ export default {
     watch: {
         $route() {
             document.activeElement?.blur();
+            this.menuOpen = false;
         }
     },
     created() {

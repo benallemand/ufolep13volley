@@ -123,7 +123,7 @@ export default {
                 v-if="['ASKED_BY_DOM', 'ASKED_BY_EXT'].includes(match.report_status)">report demandé
           </span>
           <span v-if="['ACCEPTED_BY_DOM', 'ACCEPTED_BY_EXT'].includes(match.report_status)"
-                class="badge badge-accent">report accepté</span>
+                class="badge badge-success">report accepté</span>
           <span v-if="['REFUSED_BY_DOM', 'REFUSED_BY_EXT', 'REFUSED_BY_ADMIN'].includes(match.report_status)"
                 class="badge badge-error">report refusé</span>
           <span class="badge badge-error" v-if="match.is_forfait === 1">forfait</span>

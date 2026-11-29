@@ -46,7 +46,9 @@ test.describe('Issue #230 — Page d\'accueil mobile-first', () => {
 
         // Le setup a seedé au moins une nouvelle : on attend que le bouton (titre)
         // soit rendu par le fetch async.
-        const firstNews = page.locator('button[aria-expanded]').first();
+        // (dans la section : le bouton « Menu » de la barre porte aussi aria-expanded)
+        const firstNews = page.locator('section', { hasText: 'Dernières nouvelles' })
+            .locator('button[aria-expanded]').first();
         await expect(firstNews).toBeVisible({ timeout: 10000 });
 
         // Replié par défaut

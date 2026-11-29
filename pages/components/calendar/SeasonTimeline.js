@@ -29,12 +29,8 @@ export default {
     },
     template: `
       <div class="w-full">
-        <h2 class="text-2xl font-bold text-center text-primary mb-1">
-          calendrier {{ season }}
-        </h2>
-        <p class="text-center text-sm opacity-60 mb-4">
-          agenda de la commission
-        </p>
+        <h2 class="text-xl font-semibold text-primary mb-1">Calendrier {{ season }}</h2>
+        <p class="text-sm text-base-content/60 mb-4">Agenda de la commission</p>
 
         <div v-if="rows.length === 0" class="text-center opacity-60 py-6">
           Aucun événement au calendrier pour cette saison.

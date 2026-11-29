@@ -8,22 +8,20 @@
  */
 export default {
     template: `
-      <section v-if="matches.length > 0" class="w-full max-w-2xl">
-        <h2 class="text-2xl font-bold text-primary text-center mb-3">
-          <i class="fas fa-volleyball mr-2"></i>Matchs du jour
-        </h2>
+      <section v-if="matches.length > 0" class="w-full">
+        <h2 class="text-xl font-semibold text-primary mb-3">Matchs du jour</h2>
         <div class="flex flex-col gap-3">
           <a v-for="match in matches" :key="match.id_match"
              :href="$url('/live.html?id_match=' + match.code_match)"
-             class="card bg-base-100 shadow-md border border-base-300 active:scale-[0.99] transition-transform">
+             class="card bg-base-100 border border-base-300 hover:border-base-content/30 active:scale-[0.99] transition-[transform,border-color]">
             <div class="card-body p-4">
               <div class="flex items-center justify-between gap-2">
-                <span class="badge badge-info badge-sm">{{ match.libelle_competition }}</span>
-                <span class="text-sm font-mono opacity-70">{{ formatHeure(match.heure_reception) }}</span>
+                <span class="badge badge-ghost badge-sm">{{ match.libelle_competition }}</span>
+                <span class="text-sm font-mono tabular-nums opacity-70">{{ formatHeure(match.heure_reception) }}</span>
               </div>
-              <div class="flex items-center justify-center gap-2 text-center font-bold text-base my-1">
+              <div class="flex items-center justify-center gap-2 text-center font-semibold text-base my-1">
                 <span class="flex-1 text-right">{{ match.equipe_dom }}</span>
-                <span v-if="isScoreFilled(match)" class="font-mono text-primary">{{ match.score_equipe_dom }} - {{ match.score_equipe_ext }}</span>
+                <span v-if="isScoreFilled(match)" class="font-mono tabular-nums text-primary">{{ match.score_equipe_dom }} - {{ match.score_equipe_ext }}</span>
                 <span v-else class="opacity-50">vs</span>
                 <span class="flex-1 text-left">{{ match.equipe_ext }}</span>
               </div>
