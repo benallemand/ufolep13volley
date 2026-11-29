@@ -1,5 +1,5 @@
 ###############################################################################
-# Merge automatique des mises à jour Dependabot (issue #498)
+# Merge automatique des mises à jour Dependabot (issue #499)
 #
 # Quand la campagne E2E complète (e2e-nightly.yml) passe sur une PR de
 # Dependabot, ce workflow vérifie que tous les autres contrôles de la PR sont
@@ -71,7 +71,7 @@ jobs:
         if: steps.pr.outputs.number
         run: |
           n="${{ steps.pr.outputs.number }}"
-          gh pr review "$n" --approve --body "Build, PHPUnit et campagne E2E complète au vert : merge automatique (#498)."
+          gh pr review "$n" --approve --body "Build, PHPUnit et campagne E2E complète au vert : merge automatique (#499)."
           gh pr merge "$n" --merge --delete-branch
 
       - name: Tag semver

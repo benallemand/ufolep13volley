@@ -22,7 +22,7 @@ on:
     # 02:00 UTC — 3 h ou 4 h à Paris selon la saison.
     - cron: '0 2 * * *'
   workflow_dispatch:
-  # Aussi sur les PR de Dependabot (issue #498) : une mise à jour n'est mergée
+  # Aussi sur les PR de Dependabot (issue #499) : une mise à jour n'est mergée
   # automatiquement que si la campagne complète passe
   # (dependabot-automerge.yml). Les autres PR ne la lancent pas : le job est
   # filtré ci-dessous.
