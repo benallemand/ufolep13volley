@@ -70,7 +70,7 @@ services:
     # stack sans lancer la campagne, qu'on déclenche ensuite avec
     # `--profile test run --rm playwright`.
     profiles: ["test"]
-    image: mcr.microsoft.com/playwright:v1.58.2-jammy
+    image: mcr.microsoft.com/playwright:v1.65.1-jammy
     working_dir: /app/e2e
     volumes:
       - .:/app
