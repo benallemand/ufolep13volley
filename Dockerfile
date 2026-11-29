@@ -1,8 +1,13 @@
 # Étape 1 : dépendances PHP (Composer)
-FROM composer as composer_builder
+FROM composer:2 AS composer_builder
 WORKDIR /app/
 COPY composer.* ./
-RUN composer install --ignore-platform-reqs
+# Trois tentatives : un téléchargement depuis GitHub qui échoue en 504
+# faisait tomber tout le build (nightly du 22/11/2026, issue #499).
+RUN for attempt in 1 2 3; do \
+        composer install --ignore-platform-reqs && exit 0; \
+        echo "composer install : tentative $attempt en échec, nouvel essai dans 20 s"; sleep 20; \
+    done; exit 1
 
 # Étape 2 : build frontend (Vite)
 # Produit le dossier /app/dist (JS/CSS minifiés + manifest.json hashé).
