@@ -26,6 +26,10 @@ updates:
     groups:
       npm-mineures:
         update-types: [minor, patch]
+    ignore:
+      # réécriture complète en v2 : migration du recadrage à faire à la main (#517)
+      - dependency-name: cropperjs
+        update-types: ["version-update:semver-major"]
 
   # Playwright et outils de la campagne E2E
   - package-ecosystem: npm
@@ -60,6 +64,11 @@ updates:
   # Images de base du Dockerfile (composer, node, php-apache)
   - package-ecosystem: docker
     directory: "/"
+    ignore:
+      # PHP suit la version de la prod, épinglée dans .ovhconfig : à monter à
+      # la main, en même temps que .ovhconfig (#517)
+      - dependency-name: php
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     schedule:
       interval: weekly
       day: monday
@@ -72,6 +81,10 @@ updates:
   # Images des docker-compose (caddy, mailpit, mysql, playwright)
   - package-ecosystem: docker-compose
     directory: "/"
+    ignore:
+      # la base de CI doit rester celle de la prod OVH (MySQL 8.0) (#517)
+      - dependency-name: mysql
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     schedule:
       interval: weekly
       day: monday

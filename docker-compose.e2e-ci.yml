@@ -70,7 +70,7 @@ services:
     # stack sans lancer la campagne, qu'on déclenche ensuite avec
     # `--profile test run --rm playwright`.
     profiles: ["test"]
-    image: mcr.microsoft.com/playwright:v1.58.2-jammy
+    image: mcr.microsoft.com/playwright:v1.65.1-jammy
     working_dir: /app/e2e
     volumes:
       - .:/app
@@ -83,6 +83,9 @@ services:
       - DB_USER=root
       - DB_PASSWORD=test
       - DB_NAME=ufolep_13volley
-    command: sh -c "npm install --no-audit --no-fund && npx playwright test --reporter=list"
+    # `playwright install chromium` : ne télécharge rien si l'image porte déjà
+    # le navigateur de la version npm ; sinon (image et paquet montés dans deux
+    # PR Dependabot séparées, #517) il le récupère au lieu d'échouer.
+    command: sh -c "npm install --no-audit --no-fund && npx playwright install chromium && npx playwright test --reporter=list"
     depends_on:
       - php

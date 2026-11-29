@@ -5,5 +5,8 @@ WORKDIR /app/e2e
 # Copier et installer les dépendances Node (playwright + mysql2)
 COPY e2e/package.json ./
 RUN npm install
+# Navigateur assorti à la version npm de @playwright/test : rien à télécharger
+# si l'image est à la même version, sinon il est récupéré (#517).
+RUN npx playwright install chromium
 
 # Le code des tests est monté en volume au runtime
