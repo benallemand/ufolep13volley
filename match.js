@@ -4,7 +4,7 @@ import axios from 'axios';
 import Toastify from 'toastify-js';
 import { Notyf } from 'notyf';
 import {onSuccess, onError} from "./toaster.js";
-import {canAskReport, canAcceptReport, canRefuseReport, canGiveReportDate, isMyTeamInMatch, actingTeamId, postReportAction} from "./utils/reportUtils.js";
+import {canAskReport, canAcceptReport, canRefuseReport, canGiveReportDate, canCommissionRefuseReport, isReportInProgress, isMyTeamInMatch, actingTeamId, postReportAction} from "./utils/reportUtils.js";
 import {requireMatchAccess} from "./pages/components/auth/guard.js";
 import {STEP_KEYS, currentStep, matchState, nextSignatureStep, sideOf} from "./utils/signatureSteps.js";
 import MatchMenu from "./pages/components/match/MatchMenu.js";
@@ -14,6 +14,7 @@ import SignatureBlock from "./pages/components/match/SignatureBlock.js";
 import MatchDayStep from "./pages/components/match/MatchDayStep.js";
 import ScoreStep from "./pages/components/match/ScoreStep.js";
 import SurveyStep from "./pages/components/match/SurveyStep.js";
+import ReportHistory from "./pages/components/match/ReportHistory.js";
 
 // Expose les libs en global pour les sous-composants qui les utilisent sans import
 window.axios = axios;
@@ -35,11 +36,14 @@ createApp({
         'match-day-step': MatchDayStep,
         'score-step': ScoreStep,
         'survey-step': SurveyStep,
+        'report-history': ReportHistory,
     },
     data() { return {
         id_match: (new URLSearchParams(window.location.search)).get('id_match'),
         matchData: {},
         surveyData: {},
+        // chronologie de la demande de report (#498)
+        reportHistory: null,
         version: null,
         reloadKey: 0,
         // étape ouverte : null = l'étape en cours ; '' = toutes repliées
@@ -161,6 +165,13 @@ createApp({
             if (this.isAdmin) return true;
             return this.isLeader && isMyTeamInMatch(this.matchData, this.user);
         },
+        // la commission refuse une demande en cours, depuis la page du match (#498)
+        canCommissionRefuseReport() {
+            return this.isCommission && canCommissionRefuseReport(this.matchData, this.user, this.reportHistory);
+        },
+        reportInProgress() {
+            return isReportInProgress(this.matchData);
+        },
         canModifyDate() {
             if (this.matchData.match_status !== 'NOT_CONFIRMED') return false;
             if (this.isAdmin) return true;
@@ -232,10 +243,15 @@ createApp({
                 const requests = [
                     axios.get(`/rest/action.php/matchmgr/get_match?id_match=${this.id_match}`),
                     axios.get(`/rest/action.php/matchmgr/get_match_version?id_match=${this.id_match}`),
+                    // la chronologie du report ne doit pas empêcher d'afficher le match
+                    axios.get(`/rest/action.php/matchmgr/get_report_history?id_match=${this.id_match}`)
+                        .catch(() => ({data: null})),
                 ];
-                const [match, version] = await Promise.all(requests);
+                const [match, version, reportHistory] = await Promise.all(requests);
                 this.matchData = match.data;
                 this.version = version.data.version;
+                this.reportHistory = reportHistory.data && Array.isArray(reportHistory.data.events)
+                    ? reportHistory.data : null;
                 this.reloadKey++;
                 if (this.mySide && this.state.confirmed) {
                     await this.loadSurvey();
