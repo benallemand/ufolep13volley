@@ -4,10 +4,10 @@ export default {
         <div class="grid grid-cols-1">
           <div class="w-full">
             <div class="mb-4">
-              <div class="bg-info text-center p-2 rounded-lg">
-                <h3 class="text-lg font-bold">
+              <div class="border-b border-base-300 pb-1">
+                <h2 class="text-xl font-semibold text-primary">
                   À télécharger
-                </h3>
+                </h2>
               </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-4 gap-1">
@@ -31,15 +31,15 @@ export default {
         <div class="grid grid-cols-1 gap-4 mt-4">
           <div class="w-full">
             <div class="mb-4">
-              <div class="bg-info text-center p-2 rounded-lg">
-                <h3 class="text-lg font-bold">
+              <div class="border-b border-base-300 pb-1">
+                <h2 class="text-xl font-semibold text-primary">
                   Informations utiles
-                </h3>
+                </h2>
               </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div class="p-2">
-                <p class="bg-success text-center p-2 rounded-lg font-bold">Pendant les phases d'inscription</p>
+                <p class="font-semibold">Pendant les phases d'inscription</p>
                 <ul class="list-disc pl-5 mt-2">
                   <li>Inscrire votre équipe auprès du responsable UFOLEP Volley: <a class="link link-primary"
                                                                                     :href="$url('/register.php')"
@@ -55,7 +55,7 @@ export default {
                 </ul>
               </div>
               <div class="p-2">
-                <p class="bg-success text-center p-2 rounded-lg font-bold">Le jour du match</p>
+                <p class="font-semibold">Le jour du match</p>
                 <ul class="list-disc pl-5 mt-2">
                   <li>Se connecter et se rendre sur sa page <a class="link link-primary" :href="$url('/pages/my_page.html')"
                                                                target="_blank">ufolep13volley</a></li>
@@ -66,7 +66,7 @@ export default {
                 </ul>
               </div>
               <div class="p-2">
-                <p class="bg-success text-center p-2 rounded-lg font-bold">Après un match</p>
+                <p class="font-semibold">Après un match</p>
                 <ul class="list-disc pl-5 mt-2">
                   <li>Un lien sur le match du jour permet de saisir les scores du match</li>
                   <li>Lorsque les scores ont été saisis et vérifiés, il faut signer la feuille de match</li>
@@ -75,13 +75,13 @@ export default {
               </div>
             </div>
             <div class="mb-4 mt-4">
-              <div class="bg-error text-center p-2 rounded-lg">
-                <p class="font-bold">Comment...</p>
+              <div class="border-b border-base-300 pb-1">
+                <h2 class="text-xl font-semibold text-primary">Comment…</h2>
               </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div class="p-2">
-                <p class="bg-error text-center p-2 rounded-lg font-bold">se connecter au "Portail équipes" ?</p>
+                <p class="font-semibold">Se connecter au « Portail équipes » ?</p>
                 <p class="mt-2">
                   Sur le site <a class="link link-primary" href="https://www.ufolep13volley.org/">https://www.ufolep13volley.org/</a>
                   Sélectionner "Connexion" (lien
@@ -94,7 +94,7 @@ export default {
                 </p>
               </div>
               <div class="p-2">
-                <p class="bg-error text-center p-2 rounded-lg font-bold">trouver un numéro de licence ?</p>
+                <p class="font-semibold">Trouver un numéro de licence ?</p>
                 <ul class="list-disc pl-5 mt-2">
                   <li>
                     Si vous avez transmis tous les éléments nécessaires à l'inscription d'un/e joueur/se au
@@ -116,16 +116,16 @@ export default {
               </div>
             </div>
             <div class="mb-4 mt-4">
-              <div class="bg-info text-center p-2 rounded-lg">
-                <h3 class="text-lg font-bold">
+              <div class="border-b border-base-300 pb-1">
+                <h2 class="text-xl font-semibold text-primary">
                   Rappel des compétitions
-                </h3>
+                </h2>
                 <span>VALABLE POUR TOUTES LES COMPETITIONS : <b>TOUT LE MONDE SERT !</b></span>
               </div>
             </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div class="p-2">
-                <p class="bg-success text-center p-2 rounded-lg font-bold">Championnats</p>
+                <p class="font-semibold">Championnats</p>
                 <p class="mt-2">
                   Championnat masculin :
                 </p>
@@ -150,7 +150,7 @@ export default {
                 </ul>
               </div>
               <div class="p-2">
-                <p class="bg-success text-center p-2 rounded-lg font-bold">Coupe Isoardi</p>
+                <p class="font-semibold">Coupe Isoardi</p>
                 <ul class="list-disc pl-5 mt-2">
                   <li>mêmes règles que le championnat masculin</li>
                   <li>système de handicap calculé selon le classement de la 2ème demi-saison du championnat
@@ -163,7 +163,7 @@ export default {
                 </ul>
               </div>
               <div class="p-2">
-                <p class="bg-success text-center p-2 rounded-lg font-bold">Coupe Khoury Hanna</p>
+                <p class="font-semibold">Coupe Khoury Hanna</p>
                 <ul class="list-disc pl-5 mt-2">
                   <li>filet à 2 m 35</li>
                   <li>4x4 mixte avec minimum 2 filles sur le terrain</li>
@@ -177,7 +177,7 @@ export default {
             </div>
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
               <div class="p-2">
-                <p class="bg-warning text-center p-2 rounded-lg font-bold">Utile</p>
+                <p class="font-semibold">Utile</p>
                 <ul class="list-disc pl-5 mt-2">
                   <li>
                     Dans les championnats, une année sportive est divisée en 2 demi-saisons
@@ -194,7 +194,7 @@ export default {
                 </ul>
               </div>
               <div class="p-2">
-                <p class="bg-warning text-center p-2 rounded-lg font-bold">Utile</p>
+                <p class="font-semibold">Utile</p>
                 <ul class="list-disc pl-5 mt-2">
                   <li>
                     Lors de l'inter-saison des championnats ont lieu conjointement les phases

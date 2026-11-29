@@ -21,7 +21,7 @@ export default {
 
           <div class="text-center">
             <div class="text-xs uppercase tracking-wide text-base-content/50">{{ competitionLabel }}</div>
-            <h2 class="text-xl font-bold text-primary">Division {{ division }}</h2>
+            <h1 class="text-2xl font-semibold text-primary">Division {{ division }}</h1>
           </div>
 
           <router-link v-if="nextDivision !== null"

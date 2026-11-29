@@ -11,7 +11,7 @@
 export default {
     template: `
       <div class="p-4 max-w-xl mx-auto" data-testid="contact-page">
-        <h1 class="text-2xl font-bold mb-2">Contacter la commission</h1>
+        <h1 class="text-2xl font-semibold text-primary mb-2">Contacter la commission</h1>
         <p class="text-sm text-base-content/70 mb-4">
           Votre message est transmis à la commission volley de l'UFOLEP 13, qui vous répondra à l'adresse indiquée.
         </p>

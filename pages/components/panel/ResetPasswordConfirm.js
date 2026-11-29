@@ -4,7 +4,7 @@
 export default {
     template: `
       <div class="p-4 max-w-md mx-auto">
-        <h1 class="text-2xl font-bold mb-4">Réinitialisation du mot de passe</h1>
+        <h1 class="text-2xl font-semibold text-primary mb-4">Réinitialisation du mot de passe</h1>
 
         <div v-if="isLoading" class="flex items-center gap-3">
           <span class="loading loading-spinner loading-md text-primary"></span>

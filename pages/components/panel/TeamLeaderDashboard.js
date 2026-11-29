@@ -47,7 +47,7 @@ export default {
           <!-- Alertes en tête, pour le responsable d'équipe comme de club (issue #346) -->
           <team-leader-alerts></team-leader-alerts>
           <div v-if="isClubLeader" :class="{ 'mb-8': isTeamLeader || isActingAs }">
-            <h1 class="text-2xl font-bold mb-2"><i class="fas fa-people-group mr-2"></i>Espace responsable de club</h1>
+            <h1 class="text-2xl font-semibold text-primary mb-2"><i class="fas fa-people-group mr-2"></i>Espace responsable de club</h1>
             <p class="opacity-70 mb-6">
               Gérez les comptes et les contraintes de votre club ci-dessous. Pour gérer le détail
               d'une équipe (effectif, créneaux, matchs, coordonnées), sélectionnez-la avec

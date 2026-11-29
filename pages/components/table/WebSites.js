@@ -1,9 +1,7 @@
 export default {
     template: `
       <div class="bg-base-100">
-        <div class="text-center mt-4">
-          <div class="text-2xl font-bold text-primary">sites web des clubs</div>
-        </div>
+        <h1 class="text-2xl font-semibold text-primary mt-4 mb-4 px-4">Sites web des clubs</h1>
         <table class="table table-pin-rows">
           <thead>
           <tr>

@@ -1,7 +1,7 @@
 export default {
     template: `
       <div class="container mx-auto p-4">
-        <h1 class="text-2xl font-bold mb-4">Administration du tirage au sort</h1>
+        <h1 class="text-2xl font-semibold text-primary mb-4">Administration du tirage au sort</h1>
         
         <!-- Sélection de la compétition -->
         <div class="card bg-base-200 mb-6">

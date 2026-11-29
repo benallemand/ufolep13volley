@@ -12,7 +12,7 @@
 export default {
     template: `
       <div class="space-y-4" data-testid="archives">
-        <h1 class="text-2xl font-bold">Archives des classements</h1>
+        <h1 class="text-2xl font-semibold text-primary">Archives des classements</h1>
 
         <div v-if="loading" class="flex justify-center py-12">
           <span class="loading loading-spinner loading-lg"></span>

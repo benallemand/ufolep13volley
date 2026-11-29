@@ -6,7 +6,7 @@ export default {
       <div>
         ${filterBarTemplate}
         <div v-for="week in matchesByWeek" :key="week.label" class="mb-6">
-          <h3 class="text-lg font-bold bg-primary/10 p-2 rounded-sm mb-2">{{ week.label }} ({{ week.matches.length }} matchs)</h3>
+          <h3 class="text-lg font-semibold text-primary border-b border-base-300 pb-1 mb-2">{{ week.label }} <span class="text-sm font-normal text-base-content/60">· {{ week.matches.length }} matchs</span></h3>
           <table class="table table-pin-rows bg-base-100">
           <thead>
           <tr>
@@ -30,12 +30,12 @@ export default {
                 <i class="fas fa-calendar-plus"/>
               </a>
               <a v-if="isMatchToday(match) && !isMatchFinished(match)" :href="$url('/live.html?id_match=' + match.code_match)"
-                 class="btn btn-xs btn-error ml-2 animate-pulse" title="Suivre en direct" target="_blank">
-                <i class="fas fa-circle text-white text-xs mr-1"/>LIVE
+                 class="btn btn-xs btn-ghost ml-2 gap-1" title="Suivre en direct" target="_blank">
+                <span class="relative flex size-2"><span class="absolute inline-flex size-full rounded-full bg-accent opacity-75 animate-ping"></span><span class="relative inline-flex size-2 rounded-full bg-accent"></span></span>En direct
               </a>
               <i v-if="match.certif === 1" class="fas fa-check-circle text-success ml-2" title="Match validé"></i>
             </td>
-            <td>{{ match.date_reception }} {{ match.heure_reception }}<span v-if="match.match_status == 'NOT_CONFIRMED'"
+            <td><span class="font-mono tabular-nums">{{ match.date_reception }} {{ match.heure_reception }}</span><span v-if="match.match_status == 'NOT_CONFIRMED'"
                                                                             class="ml-1 badge badge-warning">date non confirmée</span>
             </td>
             <td :class="match.score_equipe_dom === 3 ? 'bg-success/5':''"><a

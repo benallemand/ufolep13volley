@@ -1,7 +1,7 @@
 export default {
     template: `
       <div class="p-4">
-        <h1 class="text-2xl font-bold mb-4">Page de connexion</h1>
+        <h1 class="text-2xl font-semibold text-primary mb-4">Page de connexion</h1>
 
         <!-- Affichage du message d'erreur/raison si présent -->
         <div v-if="reason" class="alert alert-warning mb-4">

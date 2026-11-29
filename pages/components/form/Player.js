@@ -3,7 +3,7 @@ import {onError, onSuccess} from "../../../toaster.js";
 export default {
     template: `
       <div class="p-4">
-        <h1 class="text-2xl font-bold mb-4">Modifier les informations du joueur</h1>
+        <h1 class="text-2xl font-semibold text-primary mb-4">Modifier les informations du joueur</h1>
         <form @submit.prevent="submitForm" class="space-y-4">
           <div class="flex flex-col *:w-full">
             <label class="flex select-none items-center justify-between px-1 py-2">
