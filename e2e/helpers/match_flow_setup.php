@@ -7,6 +7,8 @@
  *   l'équipe à domicile ;
  * - `?action=as&side=dom|ext` : bascule la session sur le responsable de
  *   l'autre équipe (même navigateur, même cookie) ;
+ * - `?action=admin` : bascule la session sur un administrateur qui ne joue
+ *   pas le match, la commission (#498) ;
  * - `?action=touch` : l'« autre équipe » enregistre un présent de plus,
  *   directement en base, pour provoquer un conflit de version ;
  * - `?action=teardown` : supprime tout ce que le helper a créé.
@@ -43,6 +45,9 @@ function teardown(SqlManager $sql): void
     $sql->execute("DELETE FROM live_scores WHERE id_match = ?", [['type' => 's', 'value' => CODE]]);
     $sql->execute("DELETE FROM matches WHERE code_match = ?", [['type' => 's', 'value' => CODE]]);
     $sql->execute("DELETE FROM activity WHERE comment LIKE ?", [['type' => 's', 'value' => '%' . CODE . '%']]);
+    // workflow de report (#498) : emails et compteurs de reports
+    $sql->execute("DELETE FROM emails WHERE subject LIKE ?", [['type' => 's', 'value' => '%' . CODE . '%']]);
+    $sql->execute("DELETE FROM classements WHERE code_competition = ?", [['type' => 's', 'value' => COMPETITION]]);
     $sql->execute("DELETE FROM joueur_equipe WHERE id_joueur IN (SELECT id FROM joueurs WHERE nom = ?)",
         [['type' => 's', 'value' => PREFIX]]);
     $sql->execute("DELETE FROM joueurs WHERE nom = ?", [['type' => 's', 'value' => PREFIX]]);
@@ -96,6 +101,15 @@ try {
         $side = ($_GET['side'] ?? 'dom') === 'ext' ? 'ext' : 'dom';
         open_session($sql, (int)$match["id_equipe_$side"]);
         echo json_encode(['success' => true, 'side' => $side, 'session_id' => session_id()]);
+        exit;
+    }
+    if ($action === 'admin') {
+        open_session($sql, 0);
+        $_SESSION['is_admin'] = true;
+        $_SESSION['is_team_leader'] = false;
+        $_SESSION['id_equipe'] = null;
+        $_SESSION['login'] = 'e2e_admin';
+        echo json_encode(['success' => true]);
         exit;
     }
     if ($action === 'played') {
@@ -154,6 +168,9 @@ try {
                  ['type' => 'i', 'value' => $i === 0 ? 1 : 0]]);
             $players[$side][] = ['id' => $id, 'name' => $prenom . ' ' . PREFIX];
         }
+        // compteur de reports de l'équipe (#498)
+        $sql->execute("INSERT INTO classements SET code_competition = ?, division = '1', id_equipe = ?, report_count = 0",
+            [['type' => 's', 'value' => COMPETITION], ['type' => 'i', 'value' => $teams[$side]]]);
     }
     $sql->execute("INSERT INTO creneau SET id_gymnase = ?, jour = ELT(WEEKDAY(CURRENT_DATE - INTERVAL 1 DAY) + 2,
                     'Dimanche','Lundi','Mardi','Mercredi','Jeudi','Vendredi','Samedi'), heure = '20:30', id_equipe = ?",

@@ -1322,8 +1322,12 @@ class MatchMgr extends Generic
      * L'équipe qui agit — celle qui signe les emails et le journal — est celle
      * du compte qui joue le match (get_report_acting_team_id).
      *
-     * @return int|null l'équipe qui agit ; null pour la commission, à qui seul
-     *                  `refuseReport` est ouvert, sans condition d'état
+     * La commission (admin qui ne joue pas le match) ne peut que refuser, et
+     * seulement une demande en cours (#498) : demandée, ou acceptée tant que
+     * la nouvelle date n'est pas transmise. Avant, elle refusait sans
+     * condition d'état : sans demande, après le score, deux fois de suite.
+     *
+     * @return int|null l'équipe qui agit ; null pour la commission
      * @throws Exception
      */
     private function assert_report_action_allowed(string $action, array $match): ?int
@@ -1338,14 +1342,16 @@ class MatchMgr extends Generic
         $id_team = $this->get_report_acting_team_id($match);
         $id_dom = (int)$match['id_equipe_dom'];
         $id_ext = (int)$match['id_equipe_ext'];
-        if ($id_team === 0) {
-            if ($action === 'refuseReport' && UserManager::isAdmin()) {
-                return null;
-            }
+        $is_commission = $id_team === 0 && $action === 'refuseReport' && UserManager::isAdmin();
+        if ($id_team === 0 && !$is_commission) {
             throw new Exception("Seul le responsable d'une des deux équipes du match peut agir sur son report !", 403);
         }
         if ((int)$match['is_match_score_filled'] === 1) {
             throw new Exception("Le score de ce match est déjà saisi : il ne peut plus être reporté !", 409);
+        }
+        if ($is_commission) {
+            $this->assert_commission_can_refuse_report($match);
+            return null;
         }
         $is_dom = $id_team === $id_dom;
         $report_status = $match['report_status'];
@@ -1374,6 +1380,205 @@ class MatchMgr extends Generic
         return $id_team;
     }
 
+    /** Statuts d'une demande de report que la commission peut encore refuser (#498). */
+    private const REPORT_STATUSES_REFUSABLE_BY_COMMISSION = array(
+        'ASKED_BY_DOM', 'ASKED_BY_EXT', 'ACCEPTED_BY_DOM', 'ACCEPTED_BY_EXT');
+
+    /**
+     * La commission refuse une demande en cours : demandée, ou acceptée tant
+     * que la nouvelle date n'est pas transmise. Une fois le match déplacé, le
+     * refus ne le ramènerait pas à sa date : c'est une modification de date,
+     * qui se fait depuis l'administration des matchs.
+     * @throws Exception 409
+     */
+    private function assert_commission_can_refuse_report(array $match): void
+    {
+        if (!in_array($match['report_status'], self::REPORT_STATUSES_REFUSABLE_BY_COMMISSION, true)) {
+            throw new Exception("Aucune demande de report en cours pour ce match !", 409);
+        }
+        if ($this->is_report_date_given($match['code_match'])) {
+            throw new Exception("La nouvelle date de ce match est déjà transmise : le report a eu lieu. "
+                . "Pour revenir sur la date, modifiez le match depuis l'administration.", 409);
+        }
+    }
+
+    /**
+     * @throws Exception
+     */
+    private function is_report_date_given(string $code_match): bool
+    {
+        foreach ($this->get_report_events($code_match) as $event) {
+            if ($event['event'] === 'date') {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Étapes du workflow de report d'un match, lues dans l'historique
+     * (`activity`), dans l'ordre. Le journal ne porte pas l'identifiant du
+     * match : chaque action y écrit « … pour le match CODE », qu'on retrouve
+     * ici. Le motif de la demande et la date transmise n'y figurent que
+     * depuis #498 ; avant, ils sont repris des emails du workflow.
+     *
+     * @return array<int, array{event: string, date: string, actor: string|null,
+     *     id_team: int|null, reason: string|null, report_date: string|null,
+     *     previous_date: string|null, login: string|null, acting_admin: string|null}>
+     * @throws Exception
+     */
+    private function get_report_events(string $code_match): array
+    {
+        $like_code = addcslashes($code_match, '\\%_');
+        $rows = $this->sql_manager->execute(
+            "SELECT a.comment, a.activity_date, DATE_FORMAT(a.activity_date, '%d/%m/%Y %H:%i') AS date_label,
+                    a.id_team, ca.login, ca_admin.login AS acting_admin
+             FROM activity a
+             LEFT JOIN comptes_acces ca ON ca.id = a.user_id
+             LEFT JOIN comptes_acces ca_admin ON ca_admin.id = a.original_user_id
+             WHERE a.comment LIKE ?
+               AND (a.comment LIKE 'Report %' OR a.comment LIKE 'Date de report %')
+             ORDER BY a.activity_date, a.id",
+            array(array('type' => 's', 'value' => "%pour le match $like_code%")));
+        $code = preg_quote($code_match, '/');
+        $patterns = array(
+            'ask' => "/^Report demandé par (.+?) pour le match $code(?![\\w-])(?:, raison: (.*))?$/su",
+            'accept' => "/^Report accepté par (.+?) pour le match $code(?![\\w-])/su",
+            'refuse_admin' => "/^Report refusé par la commission pour le match $code(?![\\w-])(?:, raison: (.*))?$/su",
+            'refuse' => "/^Report refusé par (.+?) pour le match $code(?![\\w-])(?:, raison: (.*))?$/su",
+            'date' => "/^Date de report transmise par (.+?) pour le match $code(?![\\w-])"
+                . "(?: : nouvelle date le (\\d{2}\\/\\d{2}\\/\\d{4})(?: au lieu du (\\d{2}\\/\\d{2}\\/\\d{4}))?)?/su",
+        );
+        $events = array();
+        foreach ($rows as $row) {
+            foreach ($patterns as $event => $pattern) {
+                if (!preg_match($pattern, $row['comment'], $m)) {
+                    continue;
+                }
+                $is_date = $event === 'date';
+                $reason_group = array('ask' => 2, 'refuse' => 2, 'refuse_admin' => 1)[$event] ?? null;
+                $events[] = array(
+                    'event' => $event,
+                    'date' => $row['date_label'],
+                    'activity_date' => $row['activity_date'],
+                    'actor' => $event === 'refuse_admin' ? null : $m[1],
+                    'id_team' => empty($row['id_team']) ? null : (int)$row['id_team'],
+                    'reason' => ($reason_group !== null && ($m[$reason_group] ?? '') !== '') ? $m[$reason_group] : null,
+                    'report_date' => ($is_date && !empty($m[2])) ? $m[2] : null,
+                    'previous_date' => ($is_date && !empty($m[3])) ? $m[3] : null,
+                    'login' => $row['login'],
+                    'acting_admin' => $row['acting_admin'],
+                );
+                break;
+            }
+        }
+        return $this->complete_report_events_from_emails($code_match, $events);
+    }
+
+    /**
+     * Avant #498, le journal ne gardait ni le motif de la demande ni la date
+     * transmise : on les reprend du corps de l'email envoyé au même moment
+     * (le plus proche dans le temps, à moins d'une heure).
+     * @throws Exception
+     */
+    private function complete_report_events_from_emails(string $code_match, array $events): array
+    {
+        $subjects = array(
+            'ask' => '[UFOLEP13VOLLEY]Demande de report de ',
+            'date' => '[UFOLEP13VOLLEY]Transmission de date de report de ',
+        );
+        $missing = array_filter($events, fn($e) => ($e['event'] === 'ask' && $e['reason'] === null)
+            || ($e['event'] === 'date' && $e['report_date'] === null));
+        if (empty($missing)) {
+            return $events;
+        }
+        $emails = $this->sql_manager->execute(
+            "SELECT subject, body, creation_date FROM emails WHERE subject LIKE ?",
+            array(array('type' => 's', 'value' => '%pour le match ' . addcslashes($code_match, '\\%_'))));
+        foreach ($events as $i => $event) {
+            if (!isset($missing[$i])) {
+                continue;
+            }
+            $best = null;
+            $best_gap = 3600;
+            foreach ($emails as $email) {
+                if (!str_starts_with($email['subject'], $subjects[$event['event']])) {
+                    continue;
+                }
+                $gap = abs(strtotime($email['creation_date']) - strtotime($event['activity_date']));
+                if ($gap <= $best_gap) {
+                    $best = $email;
+                    $best_gap = $gap;
+                }
+            }
+            if ($best === null) {
+                continue;
+            }
+            if ($event['event'] === 'ask'
+                && preg_match('/La raison avancée est la suivante: (.*?)\.<br>/su', $best['body'], $m)) {
+                $events[$i]['reason'] = html_entity_decode(strip_tags($m[1]), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            }
+            if ($event['event'] === 'date'
+                && preg_match('/La nouvelle date pour le match est le: (\d{2}\/\d{2}\/\d{4})/u', $best['body'], $m)) {
+                $events[$i]['report_date'] = $m[1];
+            }
+        }
+        return $events;
+    }
+
+    /**
+     * Cycle de vie de la demande de report d'un match (#498), pour la page du
+     * match : statut, date initiale et actuelle, et chaque étape (qui, quand,
+     * motif, date transmise). Réservé à la commission et aux responsables des
+     * deux équipes ; seule la commission voit le compte qui a agi.
+     * @throws Exception
+     */
+    public function get_report_history($id_match): array
+    {
+        $rows = $this->sql_manager->execute(
+            "SELECT m.code_match, m.id_equipe_dom, m.id_equipe_ext, m.report_status,
+                    DATE_FORMAT(m.date_reception, '%d/%m/%Y') AS date_reception,
+                    DATE_FORMAT(m.date_original, '%d/%m/%Y') AS date_original
+             FROM matches m
+             WHERE m.id_match = ?",
+            array(array('type' => 'i', 'value' => Generic::parse_id($id_match, 'identifiant de match'))));
+        if (empty($rows)) {
+            throw new Exception("Match introuvable !", 404);
+        }
+        $match = $rows[0];
+        $this->getCurrentUserDetails();
+        $is_admin = UserManager::isAdmin();
+        // même règle que is_match_read_allowed, sans relire matchs_view (~1,5 s)
+        if (!$is_admin && !(UserManager::isTeamLeader() && $this->isUserTeamInMatch($match))) {
+            throw new Exception("Vous n'êtes pas autorisé à accéder à ce match !", 403);
+        }
+        $events = array();
+        $date_given = false;
+        foreach ($this->get_report_events((string)$match['code_match']) as $event) {
+            $date_given = $date_given || $event['event'] === 'date';
+            $side = null;
+            if ($event['id_team'] === (int)$match['id_equipe_dom']) {
+                $side = 'dom';
+            } elseif ($event['id_team'] === (int)$match['id_equipe_ext']) {
+                $side = 'ext';
+            }
+            unset($event['activity_date'], $event['id_team']);
+            $event['side'] = $side;
+            if (!$is_admin) {
+                $event['login'] = null;
+                $event['acting_admin'] = null;
+            }
+            $events[] = $event;
+        }
+        return array(
+            'report_status' => $match['report_status'],
+            'date_original' => $match['date_original'],
+            'date_reception' => $match['date_reception'],
+            'date_given' => $date_given,
+            'events' => $events,
+        );
+    }
+
     /**
      * @param $code_match
      * @param $reason
@@ -1385,12 +1590,15 @@ class MatchMgr extends Generic
         $match = $this->get_match_by_code_match($code_match);
         $code_match = $match['code_match'];
         $sessionIdEquipe = $this->assert_report_action_allowed(__FUNCTION__, $match);
+        $reason = self::require_report_reason($reason);
         $this->check_team_allowed_to_ask_report($sessionIdEquipe, $code_match);
         $report_status = $sessionIdEquipe === (int)$match['id_equipe_dom']
             ? 'ASKED_BY_DOM'
             : 'ASKED_BY_EXT';
         $this->set_report_status($code_match, $report_status);
-        $this->addActivity("Report demandé par " . $this->team->getTeamName($sessionIdEquipe) . " pour le match $code_match", $sessionIdEquipe);
+        // le motif, pour la chronologie de la page du match (#498)
+        $this->addActivity("Report demandé par " . $this->team->getTeamName($sessionIdEquipe)
+            . " pour le match $code_match, raison: " . $reason, $sessionIdEquipe);
         (new Emails())->sendMailAskForReport($code_match, $reason, $sessionIdEquipe);
         return true;
     }
@@ -1429,7 +1637,10 @@ class MatchMgr extends Generic
             'value' => $code_match
         );
         $this->sql_manager->execute($sql, $bindings);
-        $this->addActivity("Date de report transmise par " . $this->team->getTeamName($sessionIdEquipe) . " pour le match $code_match", $sessionIdEquipe);
+        // la date, et celle qu'elle remplace, pour la chronologie (#498)
+        $this->addActivity("Date de report transmise par " . $this->team->getTeamName($sessionIdEquipe)
+            . " pour le match $code_match : nouvelle date le " . $report_datetime->format('d/m/Y')
+            . " au lieu du " . $match['date_reception'], $sessionIdEquipe);
         (new Emails())->sendMailGiveReportDate($code_match, $report_date, $sessionIdEquipe);
     }
 
@@ -1448,6 +1659,7 @@ class MatchMgr extends Generic
         // sinon la commission — un admin également responsable ne refuse plus
         // deux fois (statut réécrit, deux emails)
         $sessionIdEquipe = $this->assert_report_action_allowed(__FUNCTION__, $match);
+        $reason = self::require_report_reason($reason);
         if ($sessionIdEquipe !== null) {
             $report_status = $sessionIdEquipe === (int)$match['id_equipe_dom']
                 ? 'REFUSED_BY_DOM'
@@ -1461,9 +1673,30 @@ class MatchMgr extends Generic
             $this->set_report_status($code_match, 'REFUSED_BY_ADMIN');
             $this->addActivity("Report refusé par la commission" .
                 " pour le match $code_match, raison: " . $reason);
+            // un report accepté puis refusé par la commission n'a pas eu
+            // lieu : il ne compte plus à l'équipe qui l'avait demandé (#498)
+            if ($match['report_status'] === 'ACCEPTED_BY_DOM') {
+                $this->rank->decrementReportCount($match['code_competition'], $match['id_equipe_ext']);
+            } elseif ($match['report_status'] === 'ACCEPTED_BY_EXT') {
+                $this->rank->decrementReportCount($match['code_competition'], $match['id_equipe_dom']);
+            }
             (new Emails())->sendMailRefuseReportAdmin($code_match, $reason);
         }
         return true;
+    }
+
+    /**
+     * Le motif d'une demande ou d'un refus de report : obligatoire, il part
+     * dans l'email aux deux équipes et dans la chronologie.
+     * @throws Exception 400
+     */
+    private static function require_report_reason($reason): string
+    {
+        $reason = trim((string)$reason);
+        if ($reason === '') {
+            throw new Exception("Le motif est obligatoire.", 400);
+        }
+        return $reason;
     }
 
     /**

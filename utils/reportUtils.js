@@ -60,6 +60,53 @@ export function canGiveReportDate(match, user) {
         && match.is_match_score_filled === 0;
 }
 
+/**
+ * La commission (admin qui ne joue pas le match) refuse une demande en cours :
+ * demandée, ou acceptée tant que la nouvelle date n'est pas transmise
+ * (`history.date_given`, de `matchmgr/get_report_history`). Même règle que
+ * `MatchMgr::assert_commission_can_refuse_report` (#498).
+ */
+export function canCommissionRefuseReport(match, user, history) {
+    return !!user?.is_admin
+        && actingTeamId(match, user) === null
+        && match.match_status === 'CONFIRMED'
+        && match.is_match_score_filled === 0
+        && ['ASKED_BY_DOM', 'ASKED_BY_EXT', 'ACCEPTED_BY_DOM', 'ACCEPTED_BY_EXT'].includes(match.report_status)
+        && !history?.date_given;
+}
+
+/** Demande en attente d'une réponse ou d'une date : la section s'ouvre d'elle-même. */
+export function isReportInProgress(match) {
+    return ['ASKED_BY_DOM', 'ASKED_BY_EXT', 'ACCEPTED_BY_DOM', 'ACCEPTED_BY_EXT'].includes(match?.report_status);
+}
+
+/** Où en est la demande de report, en une phrase. */
+export function reportStatusLabel(match, history) {
+    const dom = match?.equipe_dom || "l'équipe à domicile";
+    const ext = match?.equipe_ext || "l'équipe à l'extérieur";
+    switch (match?.report_status) {
+        case 'ASKED_BY_DOM':
+            return `Report demandé par ${dom}, en attente de la réponse de ${ext}.`;
+        case 'ASKED_BY_EXT':
+            return `Report demandé par ${ext}, en attente de la réponse de ${dom}.`;
+        case 'ACCEPTED_BY_DOM':
+        case 'ACCEPTED_BY_EXT': {
+            const team = match.report_status === 'ACCEPTED_BY_DOM' ? dom : ext;
+            return history?.date_given
+                ? `Report accepté par ${team}, nouvelle date transmise.`
+                : `Report accepté par ${team}, en attente de la nouvelle date.`;
+        }
+        case 'REFUSED_BY_DOM':
+            return `Report refusé par ${dom}.`;
+        case 'REFUSED_BY_EXT':
+            return `Report refusé par ${ext}.`;
+        case 'REFUSED_BY_ADMIN':
+            return 'Report refusé par la commission.';
+        default:
+            return 'Aucun report demandé.';
+    }
+}
+
 export function postReportAction(axios, codeMatch, actionName, onSuccess, onError) {
     const params = new FormData();
     params.append('code_match', codeMatch);

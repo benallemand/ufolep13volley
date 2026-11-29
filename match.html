@@ -94,12 +94,20 @@
         </step-card>
     </div>
 
-    <details v-if="isLeader || canModifyDate" class="mt-6 rounded-box border border-base-300 p-3" data-testid="other-actions"
-             :open="canModifyDate">
+    <details v-if="isLeader || isAdmin || canModifyDate" class="mt-6 rounded-box border border-base-300 p-3" data-testid="other-actions"
+             :open="canModifyDate || reportInProgress || reportSectionOpen" @toggle="reportSectionOpen = $event.target.open">
         <summary class="font-semibold cursor-pointer">Report et date du match</summary>
-        <div class="mt-3" v-if="isLeader">
+        <div class="mt-3" v-if="isLeader || isAdmin">
             <h3 class="font-semibold mb-2">Demande de report</h3>
-            <div class="flex flex-col sm:flex-row flex-wrap gap-2">
+            <report-history v-if="reportHistory" :match-data="matchData" :history="reportHistory" class="mb-3"></report-history>
+            <div v-if="isCommission" class="flex flex-col sm:flex-row flex-wrap gap-2" data-testid="commission-report-actions">
+                <button v-if="canCommissionRefuseReport" @click="postReportAction('refuseReport')" class="btn btn-error"
+                        data-testid="commission-refuse-report">
+                    <i class="fas fa-gavel" aria-hidden="true"></i>Refuser le report (commission)
+                </button>
+                <span v-else class="text-sm opacity-70">Aucune demande de report à refuser pour ce match.</span>
+            </div>
+            <div v-else-if="isLeader" class="flex flex-col sm:flex-row flex-wrap gap-2">
                 <button v-if="canAskReport()" @click="postReportAction('askForReport')" class="btn btn-primary">
                     <i class="fas fa-calendar" aria-hidden="true"></i>Demander un report
                 </button>

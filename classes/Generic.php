@@ -75,7 +75,9 @@ class Generic
         }
         $sql = "INSERT activity SET comment = ?, activity_date=STR_TO_DATE(NOW(), '%Y-%m-%d %H:%i:%s')";
         $bindings = array(
-            array('type' => 's', 'value' => $comment),
+            // `comment` est un VARCHAR(400) : un motif de report trop long
+            // faisait échouer l'action après coup, en mode strict (#498)
+            array('type' => 's', 'value' => mb_substr((string)$comment, 0, 400)),
         );
         if (!empty($userDetails['id_user'])) {
             $sql .= ", user_id = ?";
