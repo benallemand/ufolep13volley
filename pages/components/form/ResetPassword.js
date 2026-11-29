@@ -4,7 +4,7 @@
 export default {
     template: `
       <div class="p-4 max-w-md mx-auto">
-        <h1 class="text-2xl font-bold mb-4">Mot de passe oublié</h1>
+        <h1 class="text-2xl font-semibold text-primary mb-4">Mot de passe oublié</h1>
 
         <!-- Reprend la garde de reset_password.php : la page n'a pas de sens
              pour un utilisateur déjà connecté. -->

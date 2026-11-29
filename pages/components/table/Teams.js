@@ -1,9 +1,7 @@
 export default {
     template: `
       <div class="bg-base-100">
-        <div class="text-center mt-4 mb-6">
-          <div class="text-2xl font-bold text-primary">annuaire</div>
-        </div>
+        <h1 class="text-2xl font-semibold text-primary mt-4 mb-4 px-4">Annuaire</h1>
 
         <!-- Barre de recherche -->
         <div class="mb-4 px-4">

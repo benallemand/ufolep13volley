@@ -86,7 +86,7 @@ export default {
     components: { SeasonBody },
     template: `
       <div class="w-full p-4 space-y-6">
-        <h2 class="text-2xl font-bold text-center text-primary">Palmarès</h2>
+        <h1 class="text-2xl font-semibold text-primary">Palmarès</h1>
 
         <p v-if="!items.length" class="text-center text-base-content/50">Chargement…</p>
 
@@ -94,7 +94,7 @@ export default {
         <div v-if="latestGroup" class="rounded-2xl border-2 border-primary/40 bg-primary/5 p-4 shadow-md">
           <div class="flex items-center justify-center gap-2 mb-3">
             <span class="text-2xl">🏆</span>
-            <h3 class="text-xl font-bold text-primary">{{ latestGroup.label }}</h3>
+            <h2 class="text-xl font-semibold text-primary">{{ latestGroup.label }}</h2>
             <span class="badge badge-primary badge-sm">dernière saison</span>
           </div>
           <div v-if="latestGroup.allIds" class="flex justify-center mb-4">

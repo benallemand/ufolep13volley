@@ -1,7 +1,7 @@
 export default {
     template: `
       <div class="container mx-auto p-4">
-        <h1 class="text-2xl font-bold mb-4">
+        <h1 class="text-2xl font-semibold text-primary mb-4">
           <i class="fas fa-edit mr-2"></i>
           Tirage au sort des phases finales - {{ competitionLabel }}
         </h1>

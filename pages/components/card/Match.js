@@ -131,7 +131,7 @@ export default {
         <p>Date : {{ match.date_reception }}</p>
         <div v-if="isMatchToday && !isMatchFinished" class="mt-2">
           <a :href="$url('/live.html?id_match=' + match.code_match + '&mode=scorer')"
-             class="btn btn-warning btn-sm animate-pulse" target="_blank">
+             class="btn btn-primary btn-sm" target="_blank">
             <i class="fas fa-edit mr-1"></i>Mode scoreur
           </a>
         </div>

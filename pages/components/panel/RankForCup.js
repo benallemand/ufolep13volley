@@ -8,7 +8,7 @@ export default {
       <div>
         <div class="text-center mb-3">
           <div class="text-xs uppercase tracking-wide text-base-content/50">{{ competitionLabel }}</div>
-          <h2 class="text-xl font-bold text-primary">Classement général</h2>
+          <h2 class="text-xl font-semibold text-primary">Classement général</h2>
         </div>
 
         <div class="alert alert-success mb-4 py-2">

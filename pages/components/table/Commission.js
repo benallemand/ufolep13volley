@@ -1,14 +1,11 @@
 export default {
     template: `
       <div class="bg-base-100">
-        <div class="text-center mt-4">
-          <div class="text-2xl font-bold text-primary">commission départementale</div>
-        </div>
-        <div class="text-center mt-4">
-          <div class="text-lg text-secondary">les personnes membres de la Commission Technique Départementale
-            Volley-Ball des Bouches du Rhône ainsi que les personnes qui aident le font à titre de bénévolat
-          </div>
-        </div>
+        <h1 class="text-2xl font-semibold text-primary mt-4 mb-4 px-4">Commission départementale</h1>
+        <p class="text-base-content/70 mb-4 px-4 max-w-3xl">
+          Les membres de la commission technique départementale de volley-ball des Bouches-du-Rhône,
+          et les bénévoles qui l'aident.
+        </p>
         <table class="table table-pin-rows">
           <thead>
           <tr>

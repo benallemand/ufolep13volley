@@ -19,9 +19,9 @@
 @import 'toastify-js/src/toastify.css' layer(base);
 /* Recadrage des photos de joueurs (issue #461) */
 @import 'cropperjs/dist/cropper.css' layer(base);
-/* Polices (essai unslop) : Figtree pour l'interface, IBM Plex Mono pour les
-   scores, dates et horaires, comme sur une feuille de match. Servies par le
-   site, sans appel à Google Fonts. */
+/* Polices : Figtree pour l'interface, IBM Plex Mono pour les scores, dates
+   et horaires, comme sur une feuille de match. Servies par le site, sans
+   appel à Google Fonts. */
 @import '@fontsource-variable/figtree/wght.css' layer(base);
 @import '@fontsource/ibm-plex-mono/400.css' layer(base);
 @import '@fontsource/ibm-plex-mono/500.css' layer(base);
@@ -35,19 +35,20 @@
 @source '../../src';
 @source '../../*.{php,html,js}';
 
-/* Les pages utilisent `data-theme="light"` et `data-theme="cupcake"`. */
+/* Toutes les pages utilisent `data-theme="light"`, redéfini ci-dessous. */
 @plugin 'daisyui' {
-  themes: light --default, cupcake;
+  themes: light --default;
   logs: false;
 }
 
 /*
-  Thème « light » aux couleurs du club (essai unslop) : fonds en gris chauds,
+  Thème « light » aux couleurs de l'UFOLEP 13 Volley : fonds en gris chauds,
   le bleu du logo pour l'interface (liens, boutons, titres), l'orange du logo
-  réservé au seul appel à l'action « Inscrire une équipe ».
+  réservé à l'appel à l'action « Inscrire une équipe », au direct et à
+  l'équipe de droite du tableau de score (bleu à gauche, orange à droite).
 
   Les couleurs d'état gardent leur sens et restent nettement séparées des
-  couleurs du club : vert = validé / bonus, jaune = avertissement,
+  couleurs du logo : vert = validé / bonus, jaune = avertissement,
   rouge = sanction / refus / forfait, bleu ciel = information. Primary,
   secondary, accent, info, warning et success servent aussi de série de
   catégories (chapeaux du tirage, compétitions) : ils doivent rester

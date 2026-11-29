@@ -1,7 +1,7 @@
 export default {
     template: `
       <div class="container mx-auto p-4">
-        <h1 class="text-2xl font-bold mb-4">Tirage au sort des poules de Coupe Khoury Hanna</h1>
+        <h1 class="text-2xl font-semibold text-primary mb-4">Tirage au sort des poules de Coupe Khoury Hanna</h1>
         
         <!-- Stream Twitch du tirage au sort -->
         <div class="mb-6">
