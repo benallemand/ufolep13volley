@@ -96,7 +96,7 @@ class SanctionTest extends UfolepTestCase
             array(array('type' => 'i', 'value' => $id_match)))[0];
     }
 
-    private function status(int $id): string
+    private function sanction_status(int $id): string
     {
         return $this->sql->execute("SELECT status FROM sanctions WHERE id = ?",
             array(array('type' => 'i', 'value' => $id)))[0]['status'];
@@ -112,17 +112,17 @@ class SanctionTest extends UfolepTestCase
     {
         $id = $this->create('A', 'points', 2);
         $this->sanction->applySanctions((string)$id, 'réunion du 05/01');
-        self::assertSame('APPLIQUEE', $this->status($id));
+        self::assertSame('APPLIQUEE', $this->sanction_status($id));
         self::assertSame(2, (int)$this->rank()['A']['penalites']);
         self::assertSame(-2, (int)$this->rank()['A']['points']);
 
         $this->sanction->liftSanctions((string)$id, 'clémence');
-        self::assertSame('LEVEE', $this->status($id));
+        self::assertSame('LEVEE', $this->sanction_status($id));
         self::assertSame(0, (int)$this->rank()['A']['penalites']);
 
         $this->sanction->applySanctions((string)$id);
         $this->sanction->reopenSanctions((string)$id);
-        self::assertSame('CONSTATEE', $this->status($id));
+        self::assertSame('CONSTATEE', $this->sanction_status($id));
         self::assertSame(0, (int)$this->rank()['A']['penalites']);
     }
 

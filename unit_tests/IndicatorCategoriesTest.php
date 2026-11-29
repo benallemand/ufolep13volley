@@ -31,7 +31,7 @@ class IndicatorCategoriesTest extends UfolepTestCase
         foreach ($declarations as $declaration) {
             // Sans section explicite, la valeur par défaut rangerait en silence
             // une alerte dans les statistiques.
-            $this->assertRegExp('/category:\s*Indicator::[A-Z_]+/', $declaration,
+            $this->assertMatchesRegularExpression('/category:\s*Indicator::[A-Z_]+/', $declaration,
                 "Indicateur sans section : " . strtok($declaration, "\n"));
         }
     }
@@ -67,12 +67,12 @@ class IndicatorCategoriesTest extends UfolepTestCase
                 continue;
             }
             $label = strtok($declaration, "\n");
-            $this->assertRegExp("/'alert',\s*'([a-z-]+)',\s*'indicator_id'/", $declaration,
+            $this->assertMatchesRegularExpression("/'alert',\s*'([a-z-]+)',\s*'indicator_id'/", $declaration,
                 "Alerte sans « Corriger » : $label");
             preg_match("/'alert',\s*'([a-z-]+)',\s*'indicator_id'/", $declaration, $target);
             $this->assertStringContainsString("path: '/" . $target[1] . "'", $layout,
                 "Écran cible inconnu de l'administration : " . $target[1]);
-            $this->assertRegExp('/\bAS\s+indicator_id\b/i', file_get_contents(__DIR__ . '/../sql/' . $sql[1]),
+            $this->assertMatchesRegularExpression('/\bAS\s+indicator_id\b/i', file_get_contents(__DIR__ . '/../sql/' . $sql[1]),
                 "La requête ne sélectionne pas indicator_id : " . $sql[1]);
         }
     }

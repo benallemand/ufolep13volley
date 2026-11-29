@@ -6,9 +6,11 @@ class UfolepTestCase extends TestCase
 {
     protected SqlManager $sql;
 
-    public function __construct()
+    // Le constructeur de TestCase est final depuis PHPUnit 10 : la connexion
+    // s'ouvre dans setUp(), que les tests appellent via parent::setUp().
+    protected function setUp(): void
     {
-        parent::__construct();
+        parent::setUp();
         $this->sql = new SqlManager();
     }
 

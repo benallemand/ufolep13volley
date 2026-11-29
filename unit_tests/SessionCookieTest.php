@@ -112,17 +112,17 @@ class SessionCookieTest extends TestCase
         $bootstrap = file_get_contents(__DIR__ . '/../bootstrap.php');
 
         self::assertStringContainsString('session_set_cookie_params', $bootstrap);
-        self::assertRegExp(
+        self::assertMatchesRegularExpression(
             "/'httponly'\s*=>\s*true/",
             $bootstrap,
             "HttpOnly doit être posé en dur : c'est le coeur du correctif"
         );
-        self::assertRegExp(
+        self::assertMatchesRegularExpression(
             "/'samesite'\s*=>\s*'Lax'/",
             $bootstrap,
             'SameSite doit être explicite'
         );
-        self::assertRegExp(
+        self::assertMatchesRegularExpression(
             "/'secure'\s*=>\s*ufolep_is_https\(\)/",
             $bootstrap,
             "Secure doit dépendre du protocole réel, pas être forcé"
@@ -180,12 +180,12 @@ class SessionCookieTest extends TestCase
         foreach ($ecrans as $relatif) {
             $contenu = file_get_contents(__DIR__ . '/../' . $relatif);
 
-            self::assertNotRegExp(
+            self::assertDoesNotMatchRegularExpression(
                 '/v-html\s*=\s*"[^"]*body/',
                 $contenu,
                 "$relatif rend un corps d'email en HTML brut : utiliser une iframe sandbox"
             );
-            self::assertRegExp(
+            self::assertMatchesRegularExpression(
                 '/sandbox=""/',
                 $contenu,
                 "$relatif doit afficher le corps dans une iframe cloisonnée"

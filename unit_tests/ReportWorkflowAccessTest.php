@@ -17,9 +17,6 @@ require_once __DIR__ . '/../classes/MatchMgr.php';
  *
  * Deux matchs de test : A (équipe 1 à domicile contre équipe 2) et B (équipe 3
  * contre équipe 4), qui sert d'équipe étrangère au match A.
- *
- * Pas de @dataProvider (incompatible avec le constructeur de UfolepTestCase) :
- * des boucles.
  */
 class ReportWorkflowAccessTest extends UfolepTestCase
 {
@@ -525,7 +522,7 @@ class ReportWorkflowAccessTest extends UfolepTestCase
         self::assertNull($accept['reason']);
         self::assertSame('15/06/2031', $date['report_date']);
         self::assertSame('15/01/2031', $date['previous_date']);
-        self::assertRegExp('#^\d{2}/\d{2}/\d{4} \d{2}:\d{2}$#', $ask['date']);
+        self::assertMatchesRegularExpression('#^\d{2}/\d{2}/\d{4} \d{2}:\d{2}$#', $ask['date']);
 
         // une équipe du match la voit aussi, sans les comptes
         $this->connect_as_team_leader($this->teams[2]);

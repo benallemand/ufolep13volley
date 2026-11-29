@@ -124,8 +124,7 @@ class CalendarEventsTest extends UfolepTestCase
     {
         $season = CalendarEvents::getCurrentSeason();
 
-        // assertRegExp : PHPUnit 8, assertMatchesRegularExpression n'arrive qu'en 9.
-        $this->assertRegExp('/^\d{4}-\d{4}$/', $season);
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{4}$/', $season);
         [$start, $end] = explode('-', $season);
         $this->assertEquals((int)$start + 1, (int)$end);
 

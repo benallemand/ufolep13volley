@@ -142,9 +142,6 @@ class SqlInjectionReportTest extends UfolepTestCase
      * toute écriture, et la victime ne doit pas bouger — ni son statut de
      * report, ni les compteurs de reports de ses équipes (`acceptReport`
      * incrémentait celui de l'adversaire).
-     *
-     * Pas de @dataProvider (incompatible avec le constructeur de
-     * UfolepTestCase) : une boucle.
      */
     public function test_les_actions_de_report_ne_touchent_pas_un_autre_match(): void
     {

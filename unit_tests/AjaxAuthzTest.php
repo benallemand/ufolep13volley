@@ -106,7 +106,7 @@ class AjaxAuthzTest extends TestCase
      */
     public function test_l_endpoint_image_depuis_texte_a_bien_disparu(): void
     {
-        self::assertFileNotExists(
+        self::assertFileDoesNotExist(
             __DIR__ . '/../ajax/getImageFromText.php',
             "Supprimé par #284 : sans appelant, ouvert, et allouant une image "
             . "dimensionnée sur l'entrée."

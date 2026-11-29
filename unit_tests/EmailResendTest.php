@@ -41,7 +41,7 @@ class EmailResendTest extends UfolepTestCase
         $this->sql->execute("DELETE FROM activity WHERE comment LIKE 'Email renvoyé à issue314%'");
     }
 
-    private function status(string $subject): string
+    private function email_status(string $subject): string
     {
         return $this->sql->execute("SELECT sending_status FROM emails WHERE subject = ?",
             array(array('type' => 's', 'value' => $subject)))[0]['sending_status'];
@@ -51,9 +51,9 @@ class EmailResendTest extends UfolepTestCase
     {
         (new Emails())->resend_email($this->id_email);
 
-        $this->assertContains($this->status('issue314 sujet'), array('DONE', 'ERROR'),
+        $this->assertContains($this->email_status('issue314 sujet'), array('DONE', 'ERROR'),
             'l\'envoi est tenté tout de suite : la ligne ne reste pas en file');
-        $this->assertSame('ERROR', $this->status('issue314 autre'), 'les autres erreurs ne sont pas touchées');
+        $this->assertSame('ERROR', $this->email_status('issue314 autre'), 'les autres erreurs ne sont pas touchées');
         $this->assertCount(1, $this->sql->execute(
             "SELECT id FROM activity WHERE comment = 'Email renvoyé à issue314@ufolep.test : issue314 sujet'"));
     }
@@ -74,7 +74,7 @@ class EmailResendTest extends UfolepTestCase
         } catch (Exception $e) {
             $this->assertSame(403, $e->getCode());
         }
-        $this->assertSame('ERROR', $this->status('issue314 sujet'));
+        $this->assertSame('ERROR', $this->email_status('issue314 sujet'));
 
         $this->connect_as_admin();
         foreach (array(fn() => (new Emails())->resend_email(999999999), fn() => (new Emails())->get_email_status(999999999)) as $call) {

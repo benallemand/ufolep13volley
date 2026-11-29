@@ -2,6 +2,7 @@
 require_once __DIR__ . '/../vendor/autoload.php';
 require_once __DIR__ . '/../classes/Photo.php';
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -28,9 +29,7 @@ class PhotoPathTest extends TestCase
             Photo::resolve_servable_path('images/unknownTeam.png'));
     }
 
-    /**
-     * @dataProvider chemins_interdits
-     */
+    #[DataProvider('chemins_interdits')]
     public function test_les_autres_fichiers_sont_refuses(mixed $path): void
     {
         self::assertNull(Photo::resolve_servable_path($path));
