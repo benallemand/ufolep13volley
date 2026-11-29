@@ -10,7 +10,7 @@
     }
   ],
   "require": {
-    "phpmailer/phpmailer": "~6.0",
+    "phpmailer/phpmailer": "~7.2",
     "phpunit/phpunit": "^8",
     "ext-mysqli": "*",
     "ext-zip": "*",
