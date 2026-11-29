@@ -49,9 +49,12 @@ jobs:
           coverage: none
 
       - name: Install PHP dependencies
-        # composer.lock n'est pas versionne (.gitignore) : la resolution est
-        # refaite ici, comme dans l'etape composer_builder du Dockerfile.
-        run: composer install --no-interaction --no-progress
+        # Depuis composer.lock, versionne : les tests tournent sur les versions
+        # exactes que le deploiement envoie en prod (main.yml). `validate`
+        # echoue si composer.json a change sans que le lock suive.
+        run: |
+          composer validate --no-check-publish --no-check-all
+          composer install --no-interaction --no-progress
 
       - name: Install MySQL client
         # `apt-get update` complet echoue des qu'un depot tiers du runner sert
