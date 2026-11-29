@@ -95,7 +95,7 @@
     </div>
 
     <details v-if="isLeader || isAdmin || canModifyDate" class="mt-6 rounded-box border border-base-300 p-3" data-testid="other-actions"
-             :open="canModifyDate || reportInProgress">
+             :open="canModifyDate || reportInProgress || reportSectionOpen" @toggle="reportSectionOpen = $event.target.open">
         <summary class="font-semibold cursor-pointer">Report et date du match</summary>
         <div class="mt-3" v-if="isLeader || isAdmin">
             <h3 class="font-semibold mb-2">Demande de report</h3>

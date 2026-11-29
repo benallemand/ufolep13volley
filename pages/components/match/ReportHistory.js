@@ -9,11 +9,11 @@ import {reportStatusLabel} from "../../../utils/reportUtils.js";
  * (`login`) n'y est renseigné que pour la commission.
  */
 const EVENTS = {
-    ask: {icon: 'fa-calendar-plus', color: 'text-info', title: e => `Report demandé par ${e.actor}`},
-    accept: {icon: 'fa-circle-check', color: 'text-success', title: e => `Report accepté par ${e.actor}`},
-    refuse: {icon: 'fa-circle-xmark', color: 'text-error', title: e => `Report refusé par ${e.actor}`},
+    ask: {icon: 'fa-calendar-plus', color: 'text-info', title: team => `Report demandé par ${team}`},
+    accept: {icon: 'fa-circle-check', color: 'text-success', title: team => `Report accepté par ${team}`},
+    refuse: {icon: 'fa-circle-xmark', color: 'text-error', title: team => `Report refusé par ${team}`},
     refuse_admin: {icon: 'fa-gavel', color: 'text-error', title: () => 'Report refusé par la commission'},
-    date: {icon: 'fa-calendar-check', color: 'text-success', title: e => `Nouvelle date transmise par ${e.actor}`},
+    date: {icon: 'fa-calendar-check', color: 'text-success', title: team => `Nouvelle date transmise par ${team}`},
 };
 
 export default {
@@ -36,6 +36,12 @@ export default {
         def(event) {
             return EVENTS[event.event];
         },
+        // le journal écrit « équipe(compétition) » : on reprend le nom affiché
+        // sur la page quand l'équipe est l'une des deux du match
+        title(event) {
+            const team = event.side ? this.matchData[`equipe_${event.side}`] : event.actor;
+            return this.def(event).title(team || event.actor);
+        },
     },
     template: `
       <div data-testid="report-history">
@@ -50,7 +56,7 @@ export default {
             <span class="absolute -start-[0.6rem] top-0.5 bg-base-100 leading-none" aria-hidden="true">
               <i class="fas" :class="[def(event).icon, def(event).color]"></i>
             </span>
-            <div class="text-sm font-semibold break-words">{{ def(event).title(event) }}</div>
+            <div class="text-sm font-semibold break-words">{{ title(event) }}</div>
             <div class="text-xs opacity-70">
               {{ event.date }}
               <template v-if="event.login">

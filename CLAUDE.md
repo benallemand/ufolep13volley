@@ -546,7 +546,8 @@ répondu 403 aux responsables sans qu'aucun test le voie. Ses quatre actions
 passent par `MatchMgr::assert_report_action_allowed()` : équipe de la session
 dans le match, demande de l'adversaire pour accepter/refuser, date donnée par
 l'équipe qui a accepté, rien une fois le score saisi ; la commission peut
-seulement refuser.
+seulement refuser, et seulement une demande en cours (voir « Report : refus de
+la commission et chronologie », #498).
 
 Listes d'ids reçues du client : passer par `Generic::parse_id_list()` puis lier les
 valeurs. Ne jamais concaténer (suivi dans #270).
@@ -1455,6 +1456,37 @@ ancre : `match.html?id_match=…#presents|fiche|match|score|feuille|sondage`
 (`MatchMgr::forfeit_sets`) et n'exige **aucune** fiche équipe : l'équipe
 présente ne pourrait pas signer la sienne, `count_status` signalant la fiche vide
 de l'absente. Les colonnes de sets sont `NOT NULL` : un set non joué vaut 0.
+
+### Report : refus de la commission et chronologie (issue #498)
+
+Section « Report et date du match » de `match.html` : les responsables y
+gardent leurs boutons (`utils/reportUtils.js`) ; un admin qui ne joue pas le
+match (la commission) y a « Refuser le report (commission) », motif obligatoire.
+
+- **Refus de la commission** (`assert_commission_can_refuse_report`) : une
+  demande en cours seulement — `ASKED_BY_*`, ou `ACCEPTED_BY_*` tant que la
+  nouvelle date n'est pas transmise —, score non saisi, match confirmé. Avant,
+  aucune condition d'état : refus sans demande, deux refus de suite (deux
+  emails). Une fois la date transmise, le match est déplacé : revenir dessus
+  est une modification de date, depuis l'administration.
+- **Refus d'un report accepté** : le report n'a pas eu lieu, il est décompté
+  (`decrementReportCount`) de l'équipe qui l'avait demandé.
+- **Motif obligatoire** (demande, refus) côté serveur aussi (400).
+
+**Chronologie** (`get_report_history`, composant `ReportHistory.js`) : statut,
+date initiale et actuelle, puis chaque étape (qui, quand, motif, nouvelle
+date). Pour la commission et les responsables des deux équipes ; seule la
+commission voit le compte qui a agi.
+
+- Elle est **lue dans `activity`**, qui n'a pas de colonne match : chaque
+  action y écrit « … pour le match CODE », que `get_report_events` retrouve
+  (code exact, pas de préfixe). **Ne pas reformuler ces commentaires** sans
+  adapter les expressions régulières.
+- Le motif de la demande et la date transmise (avec l'ancienne) n'y sont
+  écrits que depuis #498 ; pour les demandes antérieures, ils sont repris du
+  corps de l'email envoyé au même moment (table `emails`, à moins d'une heure).
+- `addActivity` tronque à 400 caractères (`VARCHAR(400)`) : un long motif
+  faisait échouer l'action en mode strict.
 
 ### Toute la base est en utf8mb4 (issue #334)
 

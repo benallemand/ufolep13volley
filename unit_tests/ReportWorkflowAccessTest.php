@@ -214,11 +214,58 @@ class ReportWorkflowAccessTest extends UfolepTestCase
             $this->connect_as_admin();
             $this->assert_refused($action, "Seul le responsable d'une des deux équipes", "$action (admin)");
         }
-        // refuser : oui, sans jouer le match et quel que soit l'état
-        foreach (array('ASKED_BY_DOM', 'ACCEPTED_BY_EXT', 'NOT_ASKED') as $report_status) {
+        // refuser : oui, sans jouer le match, une demande en cours (#498)
+        foreach (array('ASKED_BY_DOM', 'ASKED_BY_EXT', 'ACCEPTED_BY_DOM', 'ACCEPTED_BY_EXT') as $report_status) {
             $this->set_match_state($report_status);
             $this->connect_as_admin();
             self::assertNull($this->guard('refuseReport'), "refus de la commission en $report_status");
+        }
+    }
+
+    /**
+     * Avant #498, la commission refusait sans condition d'état : sans
+     * demande, une demande déjà refusée (statut réécrit, second email), après
+     * le score.
+     */
+    public function test_la_commission_ne_refuse_qu_une_demande_en_cours(): void
+    {
+        foreach (array('NOT_ASKED', 'REFUSED_BY_DOM', 'REFUSED_BY_EXT', 'REFUSED_BY_ADMIN') as $report_status) {
+            $this->set_match_state($report_status);
+            $this->connect_as_admin();
+            $this->assert_refused('refuseReport', "Aucune demande de report en cours", "commission en $report_status");
+        }
+        $this->set_match_state('ASKED_BY_DOM', 'CONFIRMED', true);
+        $this->connect_as_admin();
+        $this->assert_refused('refuseReport', "score de ce match est déjà saisi", "commission, score saisi");
+    }
+
+    public function test_la_commission_ne_refuse_plus_un_report_dont_la_date_est_transmise(): void
+    {
+        $this->set_match_state('ACCEPTED_BY_DOM');
+        $this->add_activity("Date de report transmise par rptacc team 1 pour le match " . self::CODE_A, $this->teams[1]);
+        $this->connect_as_admin();
+        $this->assert_refused('refuseReport', "nouvelle date de ce match est déjà transmise", "commission, date transmise");
+    }
+
+    public function test_le_motif_d_une_demande_ou_d_un_refus_est_obligatoire(): void
+    {
+        $cas = array(
+            array('askForReport', 'NOT_ASKED', fn() => $this->connect_as_team_leader($this->teams[2])),
+            array('refuseReport', 'ASKED_BY_EXT', fn() => $this->connect_as_team_leader($this->teams[1])),
+            array('refuseReport', 'ASKED_BY_EXT', fn() => $this->connect_as_admin()),
+        );
+        foreach ($cas as [$action, $report_status, $connect]) {
+            $this->set_match_state($report_status);
+            $connect();
+            $before = $this->match_state();
+            try {
+                $this->match_manager->$action(self::CODE_A, "  \n ");
+                self::fail("$action sans motif aurait dû être refusé");
+            } catch (Exception $e) {
+                self::assertStringContainsString("Le motif est obligatoire", $e->getMessage());
+                self::assertSame(400, $e->getCode());
+            }
+            self::assertSame($before, $this->match_state(), "$action sans motif a écrit");
         }
     }
 
@@ -398,5 +445,159 @@ class ReportWorkflowAccessTest extends UfolepTestCase
         $counts = array_column($state['report_counts'], 'report_count', 'id_equipe');
         self::assertSame(0, (int)$counts[$this->teams[1]]);
         self::assertSame(1, (int)$counts[$this->teams[2]]);
+    }
+
+    // --- Refus de la commission et chronologie (#498)
+
+    /** Les gabarits d'email sont lus en `../templates/…`, relatif à rest/. */
+    private function in_rest_dir(callable $fn): mixed
+    {
+        $cwd = getcwd();
+        chdir(__DIR__ . '/../rest');
+        try {
+            return $fn();
+        } finally {
+            chdir($cwd);
+        }
+    }
+
+    private function add_activity(string $comment, ?int $id_team = null, string $date = 'NOW()'): void
+    {
+        $this->sql->execute("INSERT INTO activity SET comment = ?, id_team = ?, activity_date = $date", array(
+            array('type' => 's', 'value' => $comment),
+            array('type' => 'i', 'value' => $id_team),
+        ));
+    }
+
+    private function id_match_a(): int
+    {
+        return (int)$this->sql->execute("SELECT id_match FROM matches WHERE code_match = ?",
+            array(array('type' => 's', 'value' => self::CODE_A)))[0]['id_match'];
+    }
+
+    /**
+     * Le cas signalé : les équipes se sont mises d'accord, la commission
+     * refuse. Le report n'a pas lieu : il ne compte plus au demandeur.
+     */
+    public function test_la_commission_refuse_un_report_accepte_et_le_decompte(): void
+    {
+        $this->set_match_state('ASKED_BY_EXT');
+        $this->connect_as_team_leader($this->teams[1]);
+        $this->in_rest_dir(fn() => $this->match_manager->acceptReport(self::CODE_A));
+        $this->connect_as_admin();
+        self::assertTrue($this->in_rest_dir(
+            fn() => $this->match_manager->refuseReport(self::CODE_A, 'hors délai')));
+        $state = $this->match_state();
+        self::assertSame('REFUSED_BY_ADMIN', $state['match']['report_status']);
+        $counts = array_column($state['report_counts'], 'report_count', 'id_equipe');
+        self::assertSame(0, (int)$counts[$this->teams[2]], "le report ne compte plus à l'équipe 2");
+        $emails = $this->sql->execute("SELECT to_email, body FROM emails WHERE subject = ?", array(
+            array('type' => 's', 'value' => "[UFOLEP13VOLLEY]Refus de report par la commission pour le match " . self::CODE_A)));
+        self::assertCount(1, $emails);
+        self::assertStringContainsString('rptacc_1@test.fr', $emails[0]['to_email']);
+        self::assertStringContainsString('rptacc_2@test.fr', $emails[0]['to_email']);
+        self::assertStringContainsString('hors délai', $emails[0]['body']);
+    }
+
+    public function test_la_chronologie_reprend_chaque_etape_du_report(): void
+    {
+        // l'équipe 2 demande, l'équipe 1 accepte et transmet la date
+        $this->connect_as_multi_team_leader(array(2), 2);
+        $this->in_rest_dir(fn() => $this->match_manager->askForReport(self::CODE_A, "gymnase fermé\npour travaux"));
+        $this->connect_as_team_leader($this->teams[1]);
+        $this->in_rest_dir(fn() => $this->match_manager->acceptReport(self::CODE_A));
+        $this->in_rest_dir(fn() => $this->match_manager->giveReportDate(self::CODE_A, '15/06/2031'));
+
+        $this->connect_as_admin();
+        $history = $this->match_manager->get_report_history($this->id_match_a());
+        self::assertSame('ACCEPTED_BY_DOM', $history['report_status']);
+        self::assertSame('15/01/2031', $history['date_original']);
+        self::assertSame('15/06/2031', $history['date_reception']);
+        self::assertTrue($history['date_given']);
+        self::assertSame(array('ask', 'accept', 'date'), array_column($history['events'], 'event'));
+        [$ask, $accept, $date] = $history['events'];
+        self::assertSame('rptacc team 2(ur)', $ask['actor'], 'nom d équipe de getTeamName, comme dans les emails');
+        self::assertSame('ext', $ask['side']);
+        self::assertSame("gymnase fermé\npour travaux", $ask['reason']);
+        self::assertSame('rptacc_multi', $ask['login'], "la commission voit le compte qui a agi");
+        self::assertSame('rptacc team 1(ur)', $accept['actor']);
+        self::assertSame('dom', $accept['side']);
+        self::assertNull($accept['reason']);
+        self::assertSame('15/06/2031', $date['report_date']);
+        self::assertSame('15/01/2031', $date['previous_date']);
+        self::assertRegExp('#^\d{2}/\d{2}/\d{4} \d{2}:\d{2}$#', $ask['date']);
+
+        // une équipe du match la voit aussi, sans les comptes
+        $this->connect_as_team_leader($this->teams[2]);
+        $history = $this->match_manager->get_report_history($this->id_match_a());
+        self::assertCount(3, $history['events']);
+        self::assertNull($history['events'][0]['login']);
+    }
+
+    public function test_la_chronologie_trace_le_refus_de_la_commission(): void
+    {
+        $this->set_match_state('ASKED_BY_DOM');
+        $this->connect_as_admin();
+        $this->in_rest_dir(fn() => $this->match_manager->refuseReport(self::CODE_A, 'limite de reports atteinte'));
+        $history = $this->match_manager->get_report_history($this->id_match_a());
+        self::assertSame('REFUSED_BY_ADMIN', $history['report_status']);
+        self::assertCount(1, $history['events']);
+        self::assertSame('refuse_admin', $history['events'][0]['event']);
+        self::assertNull($history['events'][0]['actor']);
+        self::assertNull($history['events'][0]['side']);
+        self::assertSame('limite de reports atteinte', $history['events'][0]['reason']);
+    }
+
+    public function test_la_chronologie_est_reservee_a_la_commission_et_aux_equipes_du_match(): void
+    {
+        foreach (array(
+                     'équipe 3' => fn() => $this->connect_as_team_leader($this->teams[3]),
+                     'sans rôle' => function () {
+                         $this->connect_as_team_leader($this->teams[1]);
+                         $_SESSION['is_team_leader'] = false;
+                     },
+                 ) as $label => $connect) {
+            $connect();
+            try {
+                $this->match_manager->get_report_history($this->id_match_a());
+                self::fail("$label : la chronologie aurait dû être refusée");
+            } catch (Exception $e) {
+                self::assertSame(403, $e->getCode(), "$label : " . $e->getMessage());
+            }
+        }
+    }
+
+    /**
+     * Avant #498, le journal ne gardait ni le motif de la demande ni la date
+     * transmise : on les reprend des emails envoyés au même moment. Et une
+     * étape d'un autre match dont le code commence pareil n'y figure pas.
+     */
+    public function test_la_chronologie_reprend_motif_et_date_des_emails_pour_les_anciennes_demandes(): void
+    {
+        $code = self::CODE_A;
+        $this->add_activity("Report demandé par rptacc team 2 pour le match $code", $this->teams[2], "'2030-11-02 10:00:00'");
+        $this->add_activity("Date de report transmise par rptacc team 1 pour le match $code", $this->teams[1], "'2030-11-03 18:00:00'");
+        $this->add_activity("Report demandé par rptacc team 2 pour le match {$code}2, raison: autre match", $this->teams[2]);
+        $emails = array(
+            array("[UFOLEP13VOLLEY]Demande de report de rptacc team 2 pour le match $code",
+                "<p>La raison avancée est la suivante: Gymnase &amp; neige.<br></p>", '2030-11-02 10:00:01'),
+            array("[UFOLEP13VOLLEY]Transmission de date de report de rptacc team 1 pour le match $code",
+                "La nouvelle date pour le match est le: 20/02/2031 (format dd/mm/aaaa).<br>", '2030-11-03 18:00:02'),
+        );
+        foreach ($emails as [$subject, $body, $date]) {
+            $this->sql->execute("INSERT INTO emails SET from_email = 'x', to_email = 'x', cc = '', bcc = '',
+                subject = ?, body = ?, creation_date = ?, sending_status = 'DONE'", array(
+                array('type' => 's', 'value' => $subject),
+                array('type' => 's', 'value' => $body),
+                array('type' => 's', 'value' => $date),
+            ));
+        }
+        $this->connect_as_admin();
+        $history = $this->match_manager->get_report_history($this->id_match_a());
+        self::assertSame(array('ask', 'date'), array_column($history['events'], 'event'));
+        self::assertSame('Gymnase & neige', $history['events'][0]['reason']);
+        self::assertSame('02/11/2030 10:00', $history['events'][0]['date']);
+        self::assertSame('20/02/2031', $history['events'][1]['report_date']);
+        self::assertNull($history['events'][1]['previous_date']);
     }
 }

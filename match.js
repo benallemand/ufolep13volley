@@ -44,6 +44,8 @@ createApp({
         surveyData: {},
         // chronologie de la demande de report (#498)
         reportHistory: null,
+        // ouverte une fois, la section « Report et date » le reste après une action
+        reportSectionOpen: false,
         version: null,
         reloadKey: 0,
         // étape ouverte : null = l'étape en cours ; '' = toutes repliées
