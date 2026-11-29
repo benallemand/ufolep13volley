@@ -379,6 +379,7 @@ CREATE TABLE `emails` (
   `to_email` mediumtext NOT NULL,
   `cc` mediumtext NOT NULL,
   `bcc` mediumtext NOT NULL,
+  `reply_to` varchar(254) DEFAULT NULL,
   `subject` mediumtext NOT NULL,
   `body` mediumtext NOT NULL,
   `creation_date` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,

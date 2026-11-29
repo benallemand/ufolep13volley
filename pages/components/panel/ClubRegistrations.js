@@ -222,7 +222,8 @@ export default {
           </div>
           <p class="text-xs opacity-60 italic">
             Si votre gymnase n'apparaît pas dans la liste, contactez
-            <a class="link" href="mailto:contact@ufolep13volley.org">contact@ufolep13volley.org</a>.
+            la commission via le
+            <a class="link" :href="$url('/pages/home.html#/contact')" target="_blank" rel="noopener">formulaire de contact</a>.
           </p>
 
           <label class="font-bold" for="remarks">Autres infos</label>

@@ -146,9 +146,9 @@ export default {
                 </router-link>
               </li>
               <li>
-                <a href="mailto:contact@ufolep13volley.org">
-                  <i class="fas fa-envelope mr-2"/>contact@ufolep13volley.org
-                </a>
+                <router-link :to="'/contact'" data-testid="nav-contact">
+                  <i class="fas fa-envelope mr-2"/>contacter la commission
+                </router-link>
               </li>
               <li>
                 <router-link :to="'/accident'">
