@@ -11,7 +11,7 @@ RUN for attempt in 1 2 3; do \
 
 # Étape 2 : build frontend (Vite)
 # Produit le dossier /app/dist (JS/CSS minifiés + manifest.json hashé).
-FROM node:20-alpine AS frontend_builder
+FROM node:26-alpine AS frontend_builder
 WORKDIR /app/
 COPY package.json package-lock.json* ./
 RUN npm install --no-audit --no-fund
