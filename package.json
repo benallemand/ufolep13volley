@@ -33,7 +33,7 @@
     "@fullcalendar/daygrid": "^6.1.22",
     "@fullcalendar/list": "^6.1.22",
     "@fullcalendar/multimonth": "^6.1.22",
-    "@fullcalendar/vue3": "^6.1.21",
+    "@fullcalendar/vue3": "^7.1.5",
     "@mediapipe/tasks-vision": "1.2.3",
     "axios": "^1.21.1",
     "brackets-viewer": "^1.6.4",
