@@ -59,21 +59,36 @@ jobs:
             echo "PR #$number modifiée depuis la campagne ($TESTED_SHA → $head) : pas de merge."
             exit 0
           fi
+          # Le GITHUB_TOKEN ne peut pas merger une PR qui modifie un workflow
+          # (permission `workflows`, impossible à lui donner) : on la signale
+          # pour un merge à la main (#517).
+          if gh pr view "$number" --json files --jq '.files[].path' | grep -q '^\.github/workflows/'; then
+            gh pr comment "$number" --body "Campagne E2E au vert, mais cette PR modifie un workflow : le merge automatique n'en a pas le droit. À merger à la main (#517)."
+            echo "PR #$number : modifie un workflow, à merger à la main."
+            exit 0
+          fi
           echo "number=$number" >> "$GITHUB_OUTPUT"
 
       - name: Autres contrôles verts
+        id: checks
         if: steps.pr.outputs.number
         run: |
-          # attend la fin des contrôles encore en cours, échoue si l'un est rouge
-          gh pr checks "${{ steps.pr.outputs.number }}" --watch --fail-fast --interval 30
+          # attend la fin des contrôles encore en cours ; un contrôle rouge
+          # (PHPUnit qui casse sur une majeure…) laisse la PR ouverte, à traiter
+          # à la main, sans faire échouer ce workflow
+          if gh pr checks "${{ steps.pr.outputs.number }}" --watch --fail-fast --interval 30; then
+            echo "green=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "PR #${{ steps.pr.outputs.number }} : un contrôle est rouge, pas de merge."
+          fi
 
       - name: Approbation et merge
-        if: steps.pr.outputs.number
+        if: steps.checks.outputs.green
         run: |
           n="${{ steps.pr.outputs.number }}"
           gh pr review "$n" --approve --body "Build, PHPUnit et campagne E2E complète au vert : merge automatique (#499)."
           gh pr merge "$n" --merge --delete-branch
 
       - name: Tag semver
-        if: steps.pr.outputs.number
+        if: steps.checks.outputs.green
         run: gh workflow run auto-tag.yml --ref master -f dry_run=false
