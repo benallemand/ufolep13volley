@@ -18,6 +18,12 @@ RedirectMatch 404 /\.(?!well-known)
 # exécutent, en ligne de commande (issues #450, #465).
 RedirectMatch 404 /cron/
 
+# Dépendances PHP et tests : chargés par le code côté serveur, jamais par le
+# navigateur. Servis tels quels, ils exposaient les versions installées
+# (vendor/composer/installed.json, composer.lock) et les scripts des paquets.
+RedirectMatch 404 /(vendor|unit_tests)/
+RedirectMatch 404 /composer\.(json|lock|phar)$
+
 # Bundles Vite des pages HTML pures : on conserve les URLs publiques
 # (/pages/home.html, /pages/my_page.html, /admin/matches.html) mais le
 # contenu servi est le HTML transformé par Vite dans dist/.

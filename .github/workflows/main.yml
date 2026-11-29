@@ -30,6 +30,19 @@ jobs:
         # Le dist/ n'est pas versionne.
         run: npm run build
 
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'  # celle de la prod (.ovhconfig)
+          extensions: mysqli, gd, zip, curl, dom, fileinfo, json, mbstring
+          coverage: none
+          tools: composer
+
+      - name: Install PHP dependencies
+        # Les versions exactes de composer.lock, celles qu'ont testees PHPUnit
+        # et la campagne E2E ; sans PHPUnit ni les autres outils de dev.
+        run: composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+
       - name: Setup SSH
         uses: webfactory/ssh-agent@v0.10.0
         with:
@@ -47,9 +60,20 @@ jobs:
         run: |
           rsync -avz --delete dist/ ufolepvocb@ftp.cluster020.hosting.ovh.net:www/dist/
 
+      - name: Sync PHP dependencies to OVH
+        # vendor/ est prepare hors du site (~/vendor.new, copie de l'actuel
+        # pour ne transferer que l'ecart), puis echange d'un coup : le site ne
+        # voit jamais un vendor/ a moitie copie. L'ancien reste dans
+        # ~/vendor.bak, hors de www ; pour revenir en arriere :
+        #   cd www && mv vendor ~/vendor.new && mv ~/vendor.bak vendor
+        run: |
+          ssh ufolepvocb@ftp.cluster020.hosting.ovh.net 'rm -rf ~/vendor.new && if [ -d www/vendor ]; then cp -a www/vendor ~/vendor.new; fi'
+          rsync -az --delete vendor/ ufolepvocb@ftp.cluster020.hosting.ovh.net:vendor.new/
+          ssh ufolepvocb@ftp.cluster020.hosting.ovh.net 'rm -rf ~/vendor.bak && if [ -d www/vendor ]; then mv www/vendor ~/vendor.bak; fi && mv ~/vendor.new www/vendor'
+
       - name: Deploy source code (git pull on OVH)
-        # composer.phar et .ovhconfig vivent sur le serveur sans etre forcement
-        # versionnes. Des qu'un fichier de ce genre entre dans le depot, le
+        # composer.phar, composer.lock et .ovhconfig vivent sur le serveur sans
+        # etre forcement versionnes. Des qu'un fichier de ce genre entre dans le depot, le
         # `git pull` avorte sur « untracked working tree files would be
         # overwritten by merge » et le deploiement echoue.
         #
@@ -60,5 +84,5 @@ jobs:
         # .ovhconfig porte la version PHP : pendant le pull, le site retombe
         # quelques centiemes de seconde sur la version globale de l'hebergement.
         run: |
-          ssh ufolepvocb@ftp.cluster020.hosting.ovh.net 'cd www && for f in composer.phar .ovhconfig; do if git ls-files --error-unmatch "$f" >/dev/null 2>&1; then git checkout -- "$f"; else rm -f "$f"; fi; done && git pull'
+          ssh ufolepvocb@ftp.cluster020.hosting.ovh.net 'cd www && for f in composer.phar composer.lock .ovhconfig; do if git ls-files --error-unmatch "$f" >/dev/null 2>&1; then git checkout -- "$f"; else rm -f "$f"; fi; done && git pull'
           echo "Deployment completed successfully!"
