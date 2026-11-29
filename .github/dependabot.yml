@@ -1,0 +1,97 @@
+# Mises à jour des dépendances (issue #498).
+#
+# Une passe par semaine, le lundi matin. Par écosystème : une PR groupée pour
+# les versions mineures et correctives, une PR par version majeure. Chaque PR
+# passe la CI (build, PHPUnit) et la campagne E2E complète (e2e-nightly.yml,
+# lancée aussi sur les PR de Dependabot) ; si tout est vert,
+# dependabot-automerge.yml l'approuve, la merge et pose le tag. Le déploiement
+# en prod reste manuel.
+#
+# Préfixe `chore(deps)` : .github/ci/next-release.sh en fait une version
+# corrective, rangée sous « Dépendances » dans les notes de version.
+version: 2
+
+updates:
+  # Frontend (Vite, Vue, bibliothèques du site)
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Paris
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      npm-mineures:
+        update-types: [minor, patch]
+
+  # Playwright et outils de la campagne E2E
+  - package-ecosystem: npm
+    directory: "/e2e"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Paris
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      e2e-mineures:
+        update-types: [minor, patch]
+
+  # PHP (PHPMailer, phpdotenv, PHPUnit…)
+  - package-ecosystem: composer
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Paris
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      composer-mineures:
+        update-types: [minor, patch]
+
+  # Images de base du Dockerfile (composer, node, php-apache)
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Paris
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore(deps)
+
+  # Images des docker-compose (caddy, mailpit, mysql, playwright)
+  - package-ecosystem: docker-compose
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Paris
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore(deps)
+
+  # Actions GitHub des workflows
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Paris
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: chore(deps)
+    groups:
+      actions:
+        update-types: [minor, patch]

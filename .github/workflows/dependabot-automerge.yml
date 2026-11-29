@@ -1,0 +1,79 @@
+###############################################################################
+# Merge automatique des mises à jour Dependabot (issue #498)
+#
+# Quand la campagne E2E complète (e2e-nightly.yml) passe sur une PR de
+# Dependabot, ce workflow vérifie que tous les autres contrôles de la PR sont
+# verts (build, PHPUnit), l'approuve, la merge, puis lance le tag semver.
+# Valable pour toutes les mises à jour, majeures comprises : le garde-fou est
+# la campagne E2E. Le déploiement en prod reste manuel (main.yml).
+#
+# Pourquoi `workflow_run` : un workflow déclenché par une PR de Dependabot n'a
+# qu'un jeton en lecture. `workflow_run` s'exécute dans le contexte de master,
+# avec les droits d'écriture, et ne récupère jamais le code de la PR.
+#
+# master exige une review approuvée : le dépôt autorise GitHub Actions à
+# approuver une PR (Settings > Actions > « Allow GitHub Actions to create and
+# approve pull requests »). Un push fait avec le GITHUB_TOKEN ne déclenche
+# aucun workflow : auto-tag.yml est donc lancé explicitement après le merge
+# (workflow_dispatch fait exception à cette règle).
+###############################################################################
+name: Dependabot — merge automatique
+
+on:
+  workflow_run:
+    workflows: ["E2E nightly"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+jobs:
+  merge:
+    name: Approuver et merger
+    if: >-
+      github.event.workflow_run.event == 'pull_request'
+      && github.event.workflow_run.conclusion == 'success'
+      && github.event.workflow_run.actor.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      TESTED_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: PR testée
+        id: pr
+        run: |
+          pr=$(gh pr list --head "$BRANCH" --state open --json number,author,headRefOid \
+                 --jq '.[] | select(.author.login == "app/dependabot") | "\(.number) \(.headRefOid)"')
+          if [ -z "$pr" ]; then
+            echo "Aucune PR Dependabot ouverte pour $BRANCH : rien à faire."
+            exit 0
+          fi
+          number=${pr%% *}
+          head=${pr#* }
+          # la PR a reçu un commit depuis la campagne : on attend la suivante
+          if [ "$head" != "$TESTED_SHA" ]; then
+            echo "PR #$number modifiée depuis la campagne ($TESTED_SHA → $head) : pas de merge."
+            exit 0
+          fi
+          echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      - name: Autres contrôles verts
+        if: steps.pr.outputs.number
+        run: |
+          # attend la fin des contrôles encore en cours, échoue si l'un est rouge
+          gh pr checks "${{ steps.pr.outputs.number }}" --watch --fail-fast --interval 30
+
+      - name: Approbation et merge
+        if: steps.pr.outputs.number
+        run: |
+          n="${{ steps.pr.outputs.number }}"
+          gh pr review "$n" --approve --body "Build, PHPUnit et campagne E2E complète au vert : merge automatique (#498)."
+          gh pr merge "$n" --merge --delete-branch
+
+      - name: Tag semver
+        if: steps.pr.outputs.number
+        run: gh workflow run auto-tag.yml --ref master -f dry_run=false

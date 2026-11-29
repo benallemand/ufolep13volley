@@ -22,16 +22,23 @@ on:
     # 02:00 UTC — 3 h ou 4 h à Paris selon la saison.
     - cron: '0 2 * * *'
   workflow_dispatch:
+  # Aussi sur les PR de Dependabot (issue #498) : une mise à jour n'est mergée
+  # automatiquement que si la campagne complète passe
+  # (dependabot-automerge.yml). Les autres PR ne la lancent pas : le job est
+  # filtré ci-dessous.
+  pull_request:
+    branches: [master]
 
-# Une seule campagne à la fois : deux runs concurrents se disputeraient le
-# démon Docker du runner pour rien.
+# La nuit, une seule campagne à la fois. Une PR a son propre groupe : un
+# nouveau push sur la PR remplace la campagne en cours.
 concurrency:
-  group: e2e-nightly
-  cancel-in-progress: false
+  group: ${{ github.event_name == 'pull_request' && format('e2e-pr-{0}', github.head_ref) || 'e2e-nightly' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   e2e:
     name: Campagne Playwright
+    if: github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-latest
     timeout-minutes: 30
 

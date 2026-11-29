@@ -41,12 +41,16 @@ test.describe('Issue #314 — renvoyer un email', () => {
         await expect(dialog.locator('iframe[sandbox=""]')).toHaveCount(1);
 
         page.once('dialog', (confirm) => confirm.accept());
+        // Les deux réponses sont guettées AVANT le clic : l'écran relit le statut
+        // dès que le renvoi répond, et un guet posé après pouvait arriver trop
+        // tard et attendre jusqu'au timeout (échecs intermittents du nightly).
+        const statusResponse = page.waitForResponse((r) => r.url().includes('/emails/get_email_status'));
         const [resend] = await Promise.all([
             page.waitForResponse((r) => r.url().includes('/emails/resend_email')),
             dialog.getByTestId('email-resend').click(),
         ]);
         expect(resend.status(), await resend.text()).toBe(200);
-        const status = await page.waitForResponse((r) => r.url().includes('/emails/get_email_status'));
+        const status = await statusResponse;
         const { sending_status } = await status.json();
         expect(['DONE', 'ERROR']).toContain(sending_status);
         await expect(dialog.locator('.badge')).toHaveText(sending_status);
