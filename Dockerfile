@@ -19,7 +19,7 @@ COPY . .
 RUN npm run build
 
 # Étape 3 : image PHP finale
-FROM php:8.5-apache
+FROM php:8.6-apache
 
 # Installer les extensions PHP nécessaires
 RUN apt-get update && apt-get install -y libpng-dev libjpeg-dev libfreetype6-dev \
