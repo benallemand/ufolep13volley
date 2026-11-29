@@ -1,3 +1,13 @@
+/**
+ * brackets-viewer est servi par notre build, à la version figée par
+ * package-lock.json (issue #496). Avant, le CDN jsdelivr en `@latest` : un
+ * script tiers sans version, qui s'exécutait tel que publié. Le fichier
+ * précompilé définit `window.bracketsViewer` ; on le charge donc par une
+ * balise script, comme avant, et non comme module.
+ */
+import viewerScriptUrl from 'brackets-viewer/dist/brackets-viewer.min.js?url';
+import viewerCssUrl from 'brackets-viewer/dist/brackets-viewer.min.css?url';
+
 export default {
     template: `
       <div>
@@ -133,16 +143,17 @@ export default {
         async loadBracketsViewer() {
             try {
                 // Charger le CSS
-                if (!document.querySelector('link[href*="brackets-viewer"]')) {
+                if (!document.querySelector('link[data-brackets-viewer]')) {
                     const cssLink = document.createElement('link');
                     cssLink.rel = 'stylesheet';
-                    cssLink.href = 'https://cdn.jsdelivr.net/npm/brackets-viewer@latest/dist/brackets-viewer.min.css';
+                    cssLink.href = viewerCssUrl;
+                    cssLink.dataset.bracketsViewer = '';
                     document.head.appendChild(cssLink);
                 }
 
                 // Charger le JS si pas déjà chargé
                 if (!window.bracketsViewer) {
-                    await this.loadScript('https://cdn.jsdelivr.net/npm/brackets-viewer@latest/dist/brackets-viewer.min.js');
+                    await this.loadScript(viewerScriptUrl);
                 }
 
                 this.libraryLoaded = true;
