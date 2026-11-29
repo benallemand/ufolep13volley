@@ -15,12 +15,12 @@
     "e2e:down": "docker compose -f docker-compose.yml -f docker-compose.dev.yml -f docker-compose.e2e-dev.yml down"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.3",
-    "@vitejs/plugin-vue": "^6.0.7",
-    "daisyui": "^5.7.50",
+    "@tailwindcss/vite": "^4.3.5",
+    "@vitejs/plugin-vue": "^6.0.11",
+    "daisyui": "^5.8.3",
     "postcss": "^8.5.25",
     "tailwindcss": "^4.3.3",
-    "vite": "^8.3.5"
+    "vite": "^8.4.0"
   },
   "overrides": {
     "uuid": "^11.1.0",
@@ -30,17 +30,17 @@
   "dependencies": {
     "@fortawesome/fontawesome-free": "^6.7.2",
     "@fullcalendar/core": "^6.1.21",
-    "@fullcalendar/daygrid": "^6.1.21",
-    "@fullcalendar/list": "^6.1.21",
-    "@fullcalendar/multimonth": "^6.1.21",
+    "@fullcalendar/daygrid": "^6.1.22",
+    "@fullcalendar/list": "^6.1.22",
+    "@fullcalendar/multimonth": "^6.1.22",
     "@fullcalendar/vue3": "^6.1.21",
-    "@mediapipe/tasks-vision": "1.1.1",
-    "axios": "^1.20.0",
+    "@mediapipe/tasks-vision": "1.2.3",
+    "axios": "^1.21.1",
     "brackets-viewer": "^1.6.4",
     "cropperjs": "1.6.2",
     "notyf": "^3.10.0",
     "toastify-js": "^1.12.0",
-    "vue": "^3.5.42",
+    "vue": "^3.5.46",
     "vue-router": "^4.5.0"
   }
 }
