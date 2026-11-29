@@ -78,7 +78,7 @@ export default {
               <scorer-court :team-name="rightTeamName"
                             :lineup="rightLineup"
                             :players="rightTeamPlayers"
-                            accent="bg-secondary"></scorer-court>
+                            accent="bg-accent"></scorer-court>
             </div>
             <p class="text-xs opacity-60">
               La rotation suit les reprises de service. Annuler un point qui avait

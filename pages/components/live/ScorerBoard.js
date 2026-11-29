@@ -38,7 +38,7 @@ export default {
                   :class="rightServing ? 'border-warning' : 'border-base-300'"
                   @click="$emit('point-right')">
             <span class="font-bold text-center leading-tight line-clamp-2">{{ rightTeamName }}</span>
-            <span class="text-7xl font-extrabold tabular-nums leading-none text-secondary">{{ rightScore }}</span>
+            <span class="text-7xl font-extrabold tabular-nums leading-none text-accent">{{ rightScore }}</span>
             <span class="text-xs font-bold tracking-wide text-warning h-4">{{ rightServing ? 'SERVICE' : '' }}</span>
           </button>
 

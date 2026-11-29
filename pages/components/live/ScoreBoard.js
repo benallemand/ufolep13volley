@@ -22,7 +22,7 @@ export default {
               <div class="text-5xl font-bold">
                 <span class="text-primary">{{ leftScore }}</span>
                 <span class="text-gray-400">-</span>
-                <span class="text-secondary">{{ rightScore }}</span>
+                <span class="text-accent">{{ rightScore }}</span>
               </div>
               <p class="text-sm mt-1">Set {{ score.set_en_cours }}</p>
               <p class="text-lg font-bold">({{ leftSets }} - {{ rightSets }})</p>
