@@ -121,6 +121,9 @@ return array(
         'get_team_emails' => 'user',
         'mark_all_read' => 'user',
         'set_read_status' => 'user',
+        // formulaire de contact (issue #526) : ouvert à tous, protégé par
+        // champ piège, durée minimale et plafonds d'envois dans la méthode
+        'send_contact_message' => 'public',
     ),
     'halloffame' => array(
         'delete' => 'admin',

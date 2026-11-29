@@ -68,6 +68,7 @@ class Emails extends Generic
      * @param string $to
      * @param string $cc
      * @param string $bcc
+     * @param string|null $reply_to adresse de réponse ; NULL = contact@ (issue #526)
      * @return int|string
      * @throws Exception
      */
@@ -75,16 +76,19 @@ class Emails extends Generic
                                  string $body,
                                  string $to,
                                  string $cc = "",
-                                 string $bcc = ""): int|string
+                                 string $bcc = "",
+                                 ?string $reply_to = null): int|string
     {
         $sql = "INSERT INTO emails (
-                    from_email, 
-                    to_email, 
-                    cc, 
-                    bcc, 
-                    subject, 
-                    body) VALUES (?,
-                                  ?, 
+                    from_email,
+                    to_email,
+                    cc,
+                    bcc,
+                    subject,
+                    body,
+                    reply_to) VALUES (?,
+                                  ?,
+                                  ?,
                                   ?,
                                   ?,
                                   ?,
@@ -114,6 +118,10 @@ class Emails extends Generic
             'type' => 's',
             'value' => $body
         );
+        $bindings[] = array(
+            'type' => 's',
+            'value' => $reply_to
+        );
         return $this->sql_manager->execute($sql, $bindings);
     }
 
@@ -125,7 +133,7 @@ class Emails extends Generic
      * @param null $bcc
      * @throws Exception
      */
-    public function sendEmail($subject, $body, $to, $cc = null, $bcc = null): void
+    public function sendEmail($subject, $body, $to, $cc = null, $bcc = null, ?string $reply_to = null): void
     {
         if (empty($to)) {
             error_log("Email does not have any TO, subject: $subject, body: $body");
@@ -160,7 +168,13 @@ class Emails extends Generic
                 $mail->addBCC($bccAddress);
             }
         }
-        $mail->addReplyTo('contact@ufolep13volley.org', 'UFOLEP 13 Volleyball');
+        // Formulaire de contact (#526) : la commission répond au visiteur.
+        // Partout ailleurs, les réponses vont à contact@.
+        if (!empty($reply_to)) {
+            $mail->addReplyTo($reply_to);
+        } else {
+            $mail->addReplyTo('contact@ufolep13volley.org', 'UFOLEP 13 Volleyball');
+        }
         $mail->WordWrap = 50;
         $mail->Subject = $subject;
         $mail->Body = $mail->msgHTML($body);
@@ -752,7 +766,8 @@ class Emails extends Generic
                 $email['body'],
                 $email['to_email'],
                 $email['cc'],
-                $email['bcc']
+                $email['bcc'],
+                $email['reply_to'] ?? null
             );
             $this->set_email_status($email_id, 'DONE');
             $this->set_sent_date($email_id);
@@ -764,6 +779,112 @@ class Emails extends Generic
                 error_log("Impossible de marquer l'email $email_id en erreur : " . $ignored->getMessage());
             }
         }
+    }
+
+    public const CONTACT_ADDRESS = 'contact@ufolep13volley.org';
+    /** Envois du formulaire de contact tolérés par heure, par adresse puis en tout. */
+    public const CONTACT_MAX_PER_SENDER_PER_HOUR = 3;
+    public const CONTACT_MAX_PER_HOUR = 30;
+    /** En deçà, le formulaire a été rempli par un robot. */
+    public const CONTACT_MIN_SECONDS = 3;
+
+    /**
+     * Formulaire de contact du site (issue #526).
+     *
+     * Écrit directement à contact@ depuis La Poste, Yahoo, Outlook… (DMARC
+     * p=reject), un message pouvait finir en spam dès qu'un relais le
+     * modifiait. Ici, c'est le site qui l'envoie, depuis sa propre adresse :
+     * les contrôles SPF/DMARC portent sur notre domaine, quel que soit le
+     * fournisseur du visiteur, dont l'adresse va en Reply-To.
+     *
+     * Anti-robots, sans CAPTCHA :
+     *  - `website` est un champ invisible : rempli, c'est un robot. On répond
+     *    comme si de rien n'était, sans rien envoyer ;
+     *  - `duration` (secondes passées sur le formulaire, mesurées par la page) :
+     *    trop court, c'est un robot ;
+     *  - plafonds d'envois par heure, par adresse et en tout.
+     *
+     * @throws Exception 400 sur une saisie invalide, 429 au-delà des plafonds
+     */
+    public function send_contact_message(string $name,
+                                         string $email,
+                                         string $subject,
+                                         string $message,
+                                         string $website = '',
+                                         string $duration = '0'): void
+    {
+        if (trim($website) !== '') {
+            return;
+        }
+        if ((int)$duration < self::CONTACT_MIN_SECONDS) {
+            throw new Exception("Message envoyé trop vite : merci de réessayer dans quelques secondes.", 400);
+        }
+        // pas de saut de ligne dans ce qui part en en-tête (objet, nom)
+        $name = trim(preg_replace('/\s+/u', ' ', $name));
+        $subject = trim(preg_replace('/\s+/u', ' ', $subject));
+        $email = trim($email);
+        $message = trim(str_replace("\r\n", "\n", $message));
+        if ($name === '' || mb_strlen($name) > 100) {
+            throw new Exception("Indiquez votre nom (100 caractères au plus).", 400);
+        }
+        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false || mb_strlen($email) > 254) {
+            throw new Exception("L'adresse email n'est pas valide : c'est à elle que la commission répondra.", 400);
+        }
+        if ($subject === '' || mb_strlen($subject) > 150) {
+            throw new Exception("Indiquez l'objet de votre message (150 caractères au plus).", 400);
+        }
+        if (mb_strlen($message) < 10 || mb_strlen($message) > 5000) {
+            throw new Exception("Votre message doit faire entre 10 et 5000 caractères.", 400);
+        }
+        $recent = $this->sql_manager->execute(
+            "SELECT COUNT(*) AS total, COALESCE(SUM(reply_to = ?), 0) AS from_sender
+             FROM emails
+             WHERE subject LIKE '[contact]%' AND creation_date > NOW() - INTERVAL 1 HOUR",
+            array(array('type' => 's', 'value' => $email)));
+        if ((int)$recent[0]['from_sender'] >= self::CONTACT_MAX_PER_SENDER_PER_HOUR
+            || (int)$recent[0]['total'] >= self::CONTACT_MAX_PER_HOUR) {
+            throw new Exception("Trop de messages envoyés depuis une heure : merci de réessayer plus tard.", 429);
+        }
+
+        $body = file_get_contents(__DIR__ . '/../templates/emails/contact_message.fr.html');
+        $body = str_replace('%name%', self::escapeHtml($name), $body);
+        $body = str_replace('%email%', self::escapeHtml($email), $body);
+        $body = str_replace('%subject%', self::escapeHtml($subject), $body);
+        $body = str_replace('%context%', $this->contact_context(), $body);
+        $body = str_replace('%message%', nl2br(self::escapeHtml($message)), $body);
+        $email_id = $this->insert_email(
+            "[contact] $subject",
+            $body,
+            self::CONTACT_ADDRESS,
+            "",
+            "",
+            $email);
+        // le visiteur attend devant son écran ; un échec repart au cron horaire
+        $this->send_email_now($email_id);
+    }
+
+    /**
+     * Qui écrit, quand la personne est connectée : de quoi répondre sans
+     * avoir à lui redemander son équipe.
+     */
+    private function contact_context(): string
+    {
+        if (!UserManager::is_connected()) {
+            return "<strong>Connecté :</strong> non<br>";
+        }
+        $lines = array("<strong>Compte :</strong> " . self::escapeHtml($_SESSION['login'] ?? ''));
+        if (!empty($_SESSION['id_equipe'])) {
+            try {
+                $team = $this->team->getTeamName($_SESSION['id_equipe']);
+                $lines[] = "<strong>Équipe :</strong> " . self::escapeHtml((string)$team);
+            } catch (Exception) {
+                // le nom d'équipe n'est qu'un confort
+            }
+        }
+        if (UserManager::isAdmin()) {
+            $lines[] = "<strong>Rôle :</strong> administrateur";
+        }
+        return implode('<br>', $lines) . '<br>';
     }
 
     /**
@@ -779,7 +900,8 @@ class Emails extends Generic
                     $pending_email['body'],
                     $pending_email['to_email'],
                     $pending_email['cc'],
-                    $pending_email['bcc']
+                    $pending_email['bcc'],
+                    $pending_email['reply_to'] ?? null
                 );
             } catch (Exception $exception) {
                 print_r("ERROR");

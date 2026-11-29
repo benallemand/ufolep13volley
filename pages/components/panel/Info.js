@@ -87,8 +87,8 @@ export default {
                   Sélectionner "Connexion" (lien
                   direct).
                   Entrer l'identifiant et le mot de passe de son équipe (fournis en début d'année par la
-                  commission ou le demander auprès de :
-                  <a class="link link-primary" href="mailto:contact@ufolep13volley.org">contact@ufolep13volley.org</a>
+                  commission ou le demander via le
+                  <router-link class="link link-primary" to="/contact">formulaire de contact</router-link>).
                   Une fois correctement identifié, la connexion s'établit et vous pouvez réaliser les opérations
                   de votre choix (voir dans chacune des rubriques supra).
                 </p>
@@ -157,8 +157,8 @@ export default {
                     masculin
                   </li>
                   <li>inscription automatique des équipes du championnat masculin/mixte, désistement possible auprès de
-                    la commission à :
-                    <a class="link link-primary" href="mailto:contact@ufolep13volley.org">contact@ufolep13volley.org</a>
+                    la commission via le
+                    <router-link class="link link-primary" to="/contact">formulaire de contact</router-link>
                   </li>
                 </ul>
               </div>

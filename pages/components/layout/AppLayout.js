@@ -65,6 +65,11 @@ const routes = [
         component: () => import('../table/Commission.js'),
     },
     {
+        // formulaire de contact (issue #526), à la place des liens mailto:
+        path: '/contact',
+        component: () => import('../form/Contact.js'),
+    },
+    {
         path: '/teams',
         component: () => import('../table/Teams.js'),
     },
