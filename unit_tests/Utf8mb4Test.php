@@ -90,11 +90,6 @@ class Utf8mb4Test extends UfolepTestCase
      * la requête. C'est pour ça qu'un nom d'équipe saisi depuis un iPhone
      * faisait échouer un simple UPDATE.
      *
-     * Les cas sont parcourus en boucle plutôt qu'avec un `@dataProvider` :
-     * `UfolepTestCase::__construct()` ne relaie pas les arguments que PHPUnit
-     * passe au constructeur, si bien qu'un jeu de données n'arriverait jamais
-     * jusqu'au test.
-     *
      * @throws Exception
      */
     public function test_un_parametre_lie_hors_cp1252_est_stocke_tel_quel(): void

@@ -88,10 +88,6 @@ class SurveyTest extends UfolepTestCase
         );
     }
 
-    /**
-     * En boucle et non en `@dataProvider` : UfolepTestCase redéfinit le
-     * constructeur sans transmettre les données du fournisseur.
-     */
     public function test_save_survey_refuse_une_note_hors_echelle()
     {
         $cases = array(

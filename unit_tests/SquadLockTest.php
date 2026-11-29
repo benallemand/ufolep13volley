@@ -33,6 +33,7 @@ class SquadLockTest extends UfolepTestCase
 
     protected function setUp(): void
     {
+        parent::setUp();
         $this->players = new Players();
         $this->team = new Team();
         $suffixe = 'ISSUE32_' . uniqid();

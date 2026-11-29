@@ -59,7 +59,7 @@ class HallOfFameDisplayTest extends UfolepTestCase
         self::assertCount(1, $p);
         self::assertSame('Premier', $p['1999-2000|2|2']['champion']);
         self::assertSame('Second', $p['1999-2000|2|2']['vice_champion']);
-        self::assertRegExp('/^\d+,\d+$/', $p['1999-2000|2|2']['ids']);
+        self::assertMatchesRegularExpression('/^\d+,\d+$/', $p['1999-2000|2|2']['ids']);
     }
 
     public function test_podium_sans_second(): void
@@ -70,7 +70,7 @@ class HallOfFameDisplayTest extends UfolepTestCase
         self::assertCount(2, $p);
         self::assertSame('Seul', $p['1999-2000|3|1']['champion']);
         self::assertNull($p['1999-2000|3|1']['vice_champion']);
-        self::assertRegExp('/^\d+$/', $p['1999-2000|3|1']['ids']);
+        self::assertMatchesRegularExpression('/^\d+$/', $p['1999-2000|3|1']['ids']);
         self::assertSame('Vainqueur seul', $p['2000||2']['champion']);
     }
 

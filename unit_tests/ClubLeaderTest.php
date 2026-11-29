@@ -37,9 +37,9 @@ class ClubLeaderTest extends UfolepTestCase
     private array $club_gymnasium_ids = [];
     private ?int $foreign_gymnasium_id = null;
 
-    public function __construct()
+    protected function setUp(): void
     {
-        parent::__construct();
+        parent::setUp();
         // Choisit dynamiquement un club ayant au moins 2 équipes ET des créneaux
         // (donc des gymnases), pour couvrir aussi la gestion des fermetures.
         $rows = $this->sql->execute(
