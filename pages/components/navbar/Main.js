@@ -3,10 +3,18 @@ import {url} from '../../../utils/basePath.js';
 export default {
     template: `
       <div class="bg-base-100 border-b border-base-content/10">
-        <div class="navbar max-w-6xl mx-auto px-4 gap-1 flex-wrap justify-center lg:justify-start">
+        <div class="navbar max-w-6xl mx-auto px-4 gap-1 flex-wrap">
           <a :href="$url('/')" class="mr-2 shrink-0" aria-label="UFOLEP 13 Volley-ball, accueil">
             <img alt="UFOLEP 13 Volley-ball" src="../images/logo-2026.png" class="h-16 w-auto">
           </a>
+          <button type="button" class="btn btn-ghost ml-auto xl:hidden" data-testid="nav-toggle"
+                  :aria-expanded="menuOpen ? 'true' : 'false'" aria-controls="nav-links"
+                  @click="menuOpen = !menuOpen">
+            <i class="fas mr-2" :class="menuOpen ? 'fa-xmark' : 'fa-bars'"/>Menu
+          </button>
+          <div id="nav-links" :class="menuOpen ? 'flex' : 'hidden'"
+               class="w-full flex-col items-stretch gap-1 pb-2 max-xl:[&_.btn]:justify-start [&_.btn]:shrink-0
+                      xl:flex xl:flex-row xl:flex-wrap xl:items-center xl:w-auto xl:flex-1 xl:pb-0">
           <a :href="$url('/')" class="btn btn-ghost">
             <span><i class="mr-2 fas fa-home"/>Accueil</span>
           </a>
@@ -176,7 +184,7 @@ export default {
               </li>
             </ul>
           </div>
-          <div class="flex flex-wrap items-center gap-1 lg:ml-auto">
+          <div class="flex flex-col xl:flex-row xl:flex-wrap xl:items-center gap-1 xl:ml-auto">
           <div v-if="isActingAs" class="flex gap-1 items-center">
             <div class="badge badge-warning gap-2">
               <i class="fas fa-user-secret"/>
@@ -186,7 +194,7 @@ export default {
               <i class="fas fa-arrow-left mr-1"/>Retour Admin
             </button>
           </div>
-          <div v-if="isConnected" class="flex gap-1">
+          <div v-if="isConnected" class="flex flex-col xl:flex-row gap-1">
             <a class="btn btn-ghost"
                v-if="user.is_admin && !isActingAs"
                :href="$url('/admin/')">
@@ -208,9 +216,10 @@ export default {
               </a>
             </router-link>
           </div>
-          <a class="btn btn-primary" :href="$url('/register.php')">
+          <a class="btn btn-accent" :href="$url('/register.php')">
             <span><i class="fas fa-user-plus mr-2"/>Inscrire une équipe</span>
           </a>
+          </div>
           </div>
         </div>
       </div>`,
@@ -218,6 +227,7 @@ export default {
         return {
             divisions: [],
             user: null,
+            menuOpen: false,
         };
     },
     computed: {
@@ -301,6 +311,7 @@ export default {
     watch: {
         $route() {
             document.activeElement?.blur();
+            this.menuOpen = false;
         }
     },
     created() {

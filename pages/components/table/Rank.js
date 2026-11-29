@@ -57,8 +57,8 @@ export default {
             </div>
           </td>
           <td class="text-center">{{ team.joues }}</td>
-          <td class="text-center text-green-500">{{ team.gagnes }}</td>
-          <td class="text-center text-red-500">
+          <td class="text-center text-success">{{ team.gagnes }}</td>
+          <td class="text-center text-error">
             {{ team.perdus }}
             <span v-if="team.matches_lost_by_forfeit_count > 0" class="badge badge-info text-[8px]">
                 dont {{ team.matches_lost_by_forfeit_count }} par forfait

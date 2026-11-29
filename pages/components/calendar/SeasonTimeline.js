@@ -29,7 +29,7 @@ export default {
     },
     template: `
       <div class="w-full">
-        <h2 class="text-xl font-semibold text-secondary mb-1">Calendrier {{ season }}</h2>
+        <h2 class="text-xl font-semibold text-primary mb-1">Calendrier {{ season }}</h2>
         <p class="text-sm text-base-content/60 mb-4">Agenda de la commission</p>
 
         <div v-if="rows.length === 0" class="text-center opacity-60 py-6">

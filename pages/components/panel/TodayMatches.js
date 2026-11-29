@@ -9,7 +9,7 @@
 export default {
     template: `
       <section v-if="matches.length > 0" class="w-full">
-        <h2 class="text-xl font-semibold text-secondary mb-3">Matchs du jour</h2>
+        <h2 class="text-xl font-semibold text-primary mb-3">Matchs du jour</h2>
         <div class="flex flex-col gap-3">
           <a v-for="match in matches" :key="match.id_match"
              :href="$url('/live.html?id_match=' + match.code_match)"

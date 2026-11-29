@@ -18,7 +18,7 @@ const STATUSES = {
 export default {
     template: `
       <section v-if="competitions.length" class="w-full max-w-5xl" data-testid="public-registrations">
-        <h2 class="text-xl font-semibold text-secondary mb-1">Inscriptions en cours</h2>
+        <h2 class="text-xl font-semibold text-primary mb-1">Inscriptions en cours</h2>
         <p class="text-sm text-base-content/70 mb-4 max-w-3xl" data-testid="public-registrations-intro">
           <template v-if="!anyMidSeason">
             Les équipes qui ont demandé leur inscription pour la prochaine saison, et celles du classement actuel

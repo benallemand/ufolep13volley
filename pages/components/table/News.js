@@ -8,7 +8,7 @@
 export default {
     template: `
       <section class="w-full">
-        <h2 class="text-xl font-semibold text-secondary mb-3">Dernières nouvelles</h2>
+        <h2 class="text-xl font-semibold text-primary mb-3">Dernières nouvelles</h2>
         <div class="flex flex-col gap-2">
           <div v-for="item in items" :key="item.id"
                class="card bg-base-100 border border-base-300">

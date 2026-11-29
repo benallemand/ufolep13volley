@@ -43,9 +43,15 @@
 
 /*
   Thème « light » aux couleurs du club (essai unslop) : fonds en gris chauds,
-  l'orange du logo comme seul accent (bouton principal, sélection, score),
-  le bleu du logo pour les titres. Les couleurs d'état sont adoucies pour
-  rester dans la palette.
+  le bleu du logo pour l'interface (liens, boutons, titres), l'orange du logo
+  réservé au seul appel à l'action « Inscrire une équipe ».
+
+  Les couleurs d'état gardent leur sens et restent nettement séparées des
+  couleurs du club : vert = validé / bonus, jaune = avertissement,
+  rouge = sanction / refus / forfait, bleu ciel = information. Primary,
+  secondary, accent, info, warning et success servent aussi de série de
+  catégories (chapeaux du tirage, compétitions) : ils doivent rester
+  distincts deux à deux.
 */
 @plugin 'daisyui/theme' {
   name: 'light';
@@ -55,21 +61,21 @@
   --color-base-200: #f7f4ee;
   --color-base-300: #e9e3d8;
   --color-base-content: #1f1b16;
-  --color-primary: #b8500c;
+  --color-primary: #1e3f7a;
   --color-primary-content: #ffffff;
-  --color-secondary: #1e3f7a;
+  --color-secondary: #6b3fa0;
   --color-secondary-content: #ffffff;
   --color-accent: #b8500c;
   --color-accent-content: #ffffff;
   --color-neutral: #2b2620;
   --color-neutral-content: #f7f4ee;
-  --color-info: #2f62a8;
+  --color-info: #0577b5;
   --color-info-content: #ffffff;
   --color-success: #2f7d4a;
   --color-success-content: #ffffff;
-  --color-warning: #d99a1e;
+  --color-warning: #e0a400;
   --color-warning-content: #1f1b16;
-  --color-error: #c2362f;
+  --color-error: #c42b2b;
   --color-error-content: #ffffff;
   --radius-selector: 0.375rem;
   --radius-field: 0.5rem;
