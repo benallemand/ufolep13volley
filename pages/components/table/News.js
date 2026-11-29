@@ -7,18 +7,18 @@
  */
 export default {
     template: `
-      <section class="w-full max-w-2xl">
-        <h2 class="text-2xl font-bold text-primary text-center mb-3">dernières nouvelles</h2>
+      <section class="w-full">
+        <h2 class="text-xl font-semibold text-secondary mb-3">Dernières nouvelles</h2>
         <div class="flex flex-col gap-2">
           <div v-for="item in items" :key="item.id"
-               class="card bg-base-100 border border-base-300 shadow-xs">
+               class="card bg-base-100 border border-base-300">
             <button type="button"
                     class="flex items-center justify-between gap-2 w-full text-left p-4 min-h-[44px]"
                     :aria-expanded="isOpen(item.id)"
                     @click="toggle(item.id)">
               <span class="flex flex-col">
                 <span class="font-semibold">{{ item.title }}</span>
-                <span class="text-xs opacity-60">{{ item.news_date }}</span>
+                <span class="text-xs font-mono tabular-nums text-base-content/60">{{ item.news_date }}</span>
               </span>
               <i class="fas fa-chevron-down transition-transform shrink-0"
                  :class="{ 'rotate-180': isOpen(item.id) }"></i>
@@ -28,7 +28,7 @@ export default {
               <a v-if="item.file_path && item.file_path.length > 0"
                  class="link link-primary inline-block mt-2 text-sm"
                  :href="$url(item.file_path)" target="_blank" rel="noopener">
-                <i class="fas fa-up-right-from-square mr-1"></i>lire le document
+                <i class="fas fa-up-right-from-square mr-1"></i>Lire le document
               </a>
             </div>
           </div>

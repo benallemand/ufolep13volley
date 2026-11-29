@@ -1,11 +1,11 @@
 export default {
     template: `
-      <div class="bg-base-200 shadow-xs flex justify-center justify-items-center">
-        <div class="mr-2"><i class="fas fa-copyright mr-2"/>2025 - UFOLEP 13 SECTION VOLLEY</div>
-        <div>Retrouvez nous aussi sur notre <a
-            class="link" href="https://www.facebook.com/ufolep13volley/">page Facebook</a> !
+      <footer class="bg-base-100 border-t border-base-content/10">
+        <div class="max-w-6xl mx-auto px-4 py-6 flex flex-wrap justify-between gap-2 text-sm text-base-content/70">
+          <span>© 2025 UFOLEP 13 · Section volley-ball</span>
+          <a class="link link-hover" href="https://www.facebook.com/ufolep13volley/">Page Facebook</a>
         </div>
-      </div>
+      </footer>
     `,
     data() {
         return {

@@ -18,8 +18,8 @@ const STATUSES = {
 export default {
     template: `
       <section v-if="competitions.length" class="w-full max-w-5xl" data-testid="public-registrations">
-        <h2 class="text-2xl font-bold text-center mb-1">Inscriptions en cours</h2>
-        <p class="text-sm text-center text-base-content/70 mb-4" data-testid="public-registrations-intro">
+        <h2 class="text-xl font-semibold text-secondary mb-1">Inscriptions en cours</h2>
+        <p class="text-sm text-base-content/70 mb-4 max-w-3xl" data-testid="public-registrations-intro">
           <template v-if="!anyMidSeason">
             Les équipes qui ont demandé leur inscription pour la prochaine saison, et celles du classement actuel
             qui ne se sont pas encore réinscrites.
@@ -37,7 +37,7 @@ export default {
             <div class="collapse-title flex flex-wrap items-center gap-x-3 gap-y-1 pr-10">
               <span class="font-semibold">{{ c.libelle }}</span>
               <span v-if="c.limit_register_date" class="text-xs text-base-content/60">
-                inscriptions jusqu'au {{ c.limit_register_date }}
+                inscriptions jusqu'au <span class="font-mono tabular-nums">{{ c.limit_register_date }}</span>
               </span>
               <span v-if="c.mid_season" class="badge badge-sm badge-ghost" data-testid="public-registrations-mid-season"
                     title="Les équipes déjà engagées sont reconduites automatiquement">2e demi-saison</span>

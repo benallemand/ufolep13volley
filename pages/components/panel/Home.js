@@ -13,7 +13,7 @@ export default {
         'season-timeline': defineAsyncComponent(() => import('../calendar/SeasonTimeline.js')),
     },
     template: `
-      <div class="flex flex-col items-center gap-8 px-2">
+      <div class="w-full max-w-5xl mx-auto flex flex-col gap-12 px-2 py-8">
         <today-matches/>
         <public-registrations/>
         <news/>

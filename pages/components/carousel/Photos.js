@@ -21,9 +21,8 @@ export default {
                   @click="scroll(1)">❯
           </button>
         </div>
-        <div v-if="items.more_link">
-          d'autres photos dispos <a class="link" target="_blank"
-                                    :href="items.more_link">ici</a> !
+        <div v-if="items.more_link" class="text-sm">
+          <a class="link link-hover" target="_blank" rel="noopener" :href="items.more_link">Toutes les photos</a>
         </div>
         <div v-if="lightboxIndex !== null"
              class="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"

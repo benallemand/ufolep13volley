@@ -122,9 +122,11 @@ export default {
     },
     router,
     template: `
-      <div class="p-2">
+      <div class="min-h-screen flex flex-col bg-base-200">
         <main-navbar></main-navbar>
-        <router-view></router-view>
+        <main class="flex-1 p-2">
+          <router-view></router-view>
+        </main>
         <main-footer/>
       </div>
     `

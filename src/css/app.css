@@ -19,6 +19,12 @@
 @import 'toastify-js/src/toastify.css' layer(base);
 /* Recadrage des photos de joueurs (issue #461) */
 @import 'cropperjs/dist/cropper.css' layer(base);
+/* Polices (essai unslop) : Figtree pour l'interface, IBM Plex Mono pour les
+   scores, dates et horaires, comme sur une feuille de match. Servies par le
+   site, sans appel à Google Fonts. */
+@import '@fontsource-variable/figtree/wght.css' layer(base);
+@import '@fontsource/ibm-plex-mono/400.css' layer(base);
+@import '@fontsource/ibm-plex-mono/500.css' layer(base);
 
 /* Détection automatique désactivée : elle balaierait aussi classes/, e2e/,
    unit_tests/… On liste les fichiers qui portent des classes. */
@@ -33,6 +39,48 @@
 @plugin 'daisyui' {
   themes: light --default, cupcake;
   logs: false;
+}
+
+/*
+  Thème « light » aux couleurs du club (essai unslop) : fonds en gris chauds,
+  l'orange du logo comme seul accent (bouton principal, sélection, score),
+  le bleu du logo pour les titres. Les couleurs d'état sont adoucies pour
+  rester dans la palette.
+*/
+@plugin 'daisyui/theme' {
+  name: 'light';
+  default: true;
+  color-scheme: light;
+  --color-base-100: #fdfbf7;
+  --color-base-200: #f7f4ee;
+  --color-base-300: #e9e3d8;
+  --color-base-content: #1f1b16;
+  --color-primary: #b8500c;
+  --color-primary-content: #ffffff;
+  --color-secondary: #1e3f7a;
+  --color-secondary-content: #ffffff;
+  --color-accent: #b8500c;
+  --color-accent-content: #ffffff;
+  --color-neutral: #2b2620;
+  --color-neutral-content: #f7f4ee;
+  --color-info: #2f62a8;
+  --color-info-content: #ffffff;
+  --color-success: #2f7d4a;
+  --color-success-content: #ffffff;
+  --color-warning: #d99a1e;
+  --color-warning-content: #1f1b16;
+  --color-error: #c2362f;
+  --color-error-content: #ffffff;
+  --radius-selector: 0.375rem;
+  --radius-field: 0.5rem;
+  --radius-box: 0.75rem;
+  --depth: 0;
+  --noise: 0;
+}
+
+@theme {
+  --font-sans: 'Figtree Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 }
 
 /*
