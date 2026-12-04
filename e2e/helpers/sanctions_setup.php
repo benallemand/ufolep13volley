@@ -62,19 +62,25 @@ try {
         array(array('type' => 's', 'value' => CODE_MATCH), array('type' => 's', 'value' => $teams[0]['division']),
               array('type' => 'i', 'value' => $teams[0]['id_equipe']), array('type' => 'i', 'value' => $teams[1]['id_equipe']),
               array('type' => 'i', 'value' => $id_court)));
+    // raison du relevé, comme MatchPenalty (issue #531) : qui avait signé
+    $detail = "7 jours après le match, la feuille de match était signée par {$teams[0]['nom_equipe']}, "
+        . "mais pas par {$teams[1]['nom_equipe']}.";
     $sanctions = array();
     foreach ($teams as $team) {
         $sanctions[] = array(
             'id' => (int)$sql->execute(
                 "INSERT INTO sanctions SET id_match = ?, id_equipe = ?, code_competition = 'm',
-                     motif = 'feuille_non_signee', sanction_type = 'points', points = 1, source = 'AUTO'",
-                array(array('type' => 'i', 'value' => $id_match), array('type' => 'i', 'value' => $team['id_equipe']))),
+                     motif = 'feuille_non_signee', sanction_type = 'points', points = 1, source = 'AUTO',
+                     comment = ?",
+                array(array('type' => 'i', 'value' => $id_match), array('type' => 'i', 'value' => $team['id_equipe']),
+                      array('type' => 's', 'value' => $detail))),
             'id_equipe' => (int)$team['id_equipe'],
             'equipe' => $team['nom_equipe'],
             'penalite' => (int)$team['penalite'],
         );
     }
-    echo json_encode(['code_match' => CODE_MATCH, 'division' => $teams[0]['division'], 'sanctions' => $sanctions]);
+    echo json_encode(['code_match' => CODE_MATCH, 'division' => $teams[0]['division'], 'sanctions' => $sanctions,
+                      'detail' => $detail]);
 } catch (Throwable $e) {
     http_response_code(500);
     echo json_encode(['error' => $e->getMessage()]);

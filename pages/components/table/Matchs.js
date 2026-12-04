@@ -71,22 +71,18 @@ export default {
             </div>
             </td>
             <td class="max-w-48 w-48">
-              <!-- sanctions du match (issue #477) : à décider en réunion, ou appliquées -->
-              <div v-for="(s, i) in sanctionsOf(match)" :key="'s' + i" class="mb-1" data-testid="match-sanction">
-                <span v-if="s.status === 'CONSTATEE'" class="badge badge-warning badge-sm whitespace-nowrap"
-                      title="Manquement constaté : la commission décidera en réunion de fin de demi-saison">
-                  <i class="fas fa-gavel mr-1"></i>sanction possible
-                </span>
-                <span v-else class="badge badge-error badge-sm whitespace-nowrap">
-                  <i class="fas fa-gavel mr-1"></i>sanction appliquée
-                </span>
-                <p class="text-xs">
-                  <strong>{{ s.equipe }}</strong> : {{ s.motif_label }}.
-                  <template v-if="s.status === 'CONSTATEE'">
-                    Sanction envisagée : {{ s.sanction_label.toLowerCase() }}, en attente de décision de la commission.
-                  </template>
-                  <template v-else>{{ s.sanction_label }}.</template>
-                </p>
+              <!-- sanctions du match (issues #477, #531) : une icône, la raison en infobulle.
+                   Jamais la sanction envisagée : la commission décide en fin de saison. -->
+              <div v-if="sanctionIcons(match).length" class="flex gap-1 mb-1">
+                <button v-for="icon in sanctionIcons(match)" :key="icon.key" type="button"
+                        data-testid="match-sanction"
+                        class="badge badge-sm tooltip tooltip-left cursor-help"
+                        :class="[icon.badge, openTip === match.id_match + icon.key ? 'tooltip-open' : '']"
+                        :data-tip="icon.tip" :aria-label="icon.label + ' : ' + icon.tip"
+                        @click="openTip = openTip === match.id_match + icon.key ? null : match.id_match + icon.key"
+                        @blur="openTip = null">
+                  <i class="fas fa-gavel"></i>
+                </button>
               </div>
               <div v-if="match.note">
                 <p v-if="!match.showFullNote" class="truncate">{{ match.note }}</p>
@@ -113,6 +109,8 @@ export default {
             matchs: [],
             // id_match -> sanctions à décider ou appliquées (issue #477)
             sanctions: {},
+            // infobulle de sanction ouverte au toucher (mobile), issue #531
+            openTip: null,
         };
     }, computed: {
         filteredMatchs() {
@@ -173,6 +171,30 @@ export default {
         },
         sanctionsOf(match) {
             return this.sanctions[match.id_match] || [];
+        },
+        // Icônes de sanction d'un match (issue #531) : une pour le manquement
+        // à examiner, avec sa raison (qui avait signé), sans sanction envisagée ;
+        // une pour les sanctions appliquées, décidées par la commission.
+        sanctionIcons(match) {
+            const list = this.sanctionsOf(match);
+            const icons = [];
+            const pending = list.filter((s) => s.status === 'CONSTATEE');
+            if (pending.length) {
+                const reasons = [...new Set(pending.map((s) => `${s.motif_label}.${s.detail ? ' ' + s.detail : ''}`))];
+                icons.push({
+                    key: 'pending', badge: 'badge-warning', label: 'Sanction possible',
+                    tip: `Ce match pourra être sanctionné : la commission décidera en fin de saison. ${reasons.join(' ')}`,
+                });
+            }
+            const applied = list.filter((s) => s.status === 'APPLIQUEE');
+            if (applied.length) {
+                icons.push({
+                    key: 'applied', badge: 'badge-error', label: 'Sanction appliquée',
+                    tip: applied.map((s) => `Sanction appliquée à ${s.equipe} : ${s.sanction_label.toLowerCase()} `
+                        + `(${s.motif_label}).`).join(' '),
+                });
+            }
+            return icons;
         },
         resetFilters() {
             this.resetBaseFilters();

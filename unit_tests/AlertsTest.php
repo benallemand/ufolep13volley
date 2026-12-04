@@ -132,7 +132,9 @@ class AlertsTest extends UfolepTestCase
         $pending = $this->find($this->alerts->getAlerts(), 'Manquement constaté');
         self::assertNotNull($pending);
         self::assertStringContainsString('ISS346', $pending['issue']);
-        self::assertStringContainsString('en attente de décision', $pending['issue']);
+        // issue #531 : la décision en fin de saison, sans sanction envisagée
+        self::assertStringContainsString('la commission décidera en fin de saison', $pending['issue']);
+        self::assertStringNotContainsString('point', $pending['issue']);
 
         $this->sql->execute("UPDATE sanctions SET status = 'APPLIQUEE', decided_at = NOW() WHERE id = ?",
             array(array('type' => 'i', 'value' => $id)));

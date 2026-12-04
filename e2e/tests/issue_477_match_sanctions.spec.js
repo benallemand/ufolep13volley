@@ -26,14 +26,19 @@ test.describe('Issue #477 — sanctions sur les listes de matchs', () => {
         await page.goto(`/pages/home.html#/divisions/m/${setup.division}`);
         const row = page.locator('tr', { hasText: 'E2E475' });
         await expect(row).toBeVisible({ timeout: 15000 });
-        const sanctions = row.getByTestId('match-sanction');
-        await expect(sanctions).toHaveCount(2);
-        for (const s of setup.sanctions) {
-            await expect(row).toContainText(s.equipe);
-        }
-        await expect(sanctions.first()).toContainText('sanction possible');
-        await expect(sanctions.first()).toContainText('Feuille de match non signée');
-        await expect(sanctions.first()).toContainText('en attente de décision de la commission');
+        // Issue #531 : une seule icône pour le match, la raison en infobulle,
+        // jamais la sanction envisagée (la commission décide en fin de saison).
+        const sanction = row.getByTestId('match-sanction');
+        await expect(sanction).toHaveCount(1);
+        await expect(sanction).toHaveAttribute('data-tip', /pourra être sanctionné/);
+        await expect(sanction).toHaveAttribute('data-tip', /en fin de saison/);
+        await expect(sanction).toHaveAttribute('data-tip', /Feuille de match non signée/);
+        await expect(sanction).toHaveAttribute('data-tip', new RegExp(setup.detail.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+        expect(await sanction.getAttribute('data-tip')).not.toMatch(/point|envisagée/);
+        await expect(row).not.toContainText('Sanction envisagée');
+        // Au toucher, l'infobulle s'ouvre
+        await sanction.click();
+        await expect(sanction).toHaveClass(/tooltip-open/);
         await row.scrollIntoViewIfNeeded();
         await page.screenshot({ path: 'test-results/issue-477/division.png' });
     });
