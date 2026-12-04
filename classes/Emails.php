@@ -556,8 +556,8 @@ class Emails extends Generic
         }
         return '<strong>Date limite : ' . htmlspecialchars($deadline, ENT_QUOTES) . '</strong>. '
             . 'Chaque équipe doit avoir signé la feuille de match ' . MatchPenalty::UNSIGNED_SHEET_DELAY_DAYS
-            . ' jours après le match (article 8 du règlement général) ; au-delà, un manquement est relevé '
-            . 'pour les deux équipes.<br><br>';
+            . ' jours après le match (article 8 du règlement général) ; au-delà, le match pourra être '
+            . 'sanctionné, sur décision de la commission en fin de saison.<br><br>';
     }
 
     /**

@@ -9,8 +9,13 @@ require_once __DIR__ . '/Sanction.php';
  * Feuille de match non signée des deux côtés 7 jours après l'horaire du match
  * (article 8 du règlement général, issue #456) : une sanction « constatée »
  * est enregistrée pour **chacune des deux équipes**, même si l'une a signé
- * (décision de la commission), avec la sanction envisagée de 1 point en moins.
+ * (décision de la commission), avec 1 point en moins comme base de décision.
  * Championnats seulement.
+ *
+ * Issue #531 : la sanction envisagée n'est plus annoncée aux équipes. Les deux
+ * responsables apprennent que le match pourra être sanctionné en fin de saison,
+ * et pourquoi : qui avait signé la feuille, qui ne l'avait pas fait. Ce détail
+ * est gardé dans le commentaire de la sanction, pour la commission.
  *
  * Depuis #475, rien n'est retiré du classement : la commission applique ou
  * lève la sanction en réunion de fin de demi-saison (écran « Sanctions »,
@@ -25,7 +30,7 @@ class MatchPenalty extends Generic
     const UNSIGNED_SHEET_DELAY_DAYS = 7;
     /** Mise en service : pas de manquement relevé pour les matchs d'avant. */
     const UNSIGNED_SHEET_SINCE = '2026-10-01';
-    /** Sanction envisagée : 1 point en moins. */
+    /** Base de décision pour la commission : 1 point en moins (jamais annoncée aux équipes). */
     const UNSIGNED_SHEET_POINTS = 1;
     /** Compétitions concernées : les championnats (même liste que `sql/unsigned_match_sheets.sql`). */
     const CHAMPIONSHIPS = array('m', 'f', 'mo');
@@ -80,29 +85,50 @@ class MatchPenalty extends Generic
         $recorded = 0;
         foreach ($matches as $match) {
             $new = false;
+            $detail = self::signatures_detail($match);
             foreach (array('dom', 'ext') as $side) {
                 if ($this->sanction->record_automatic((int)$match['id_match'], (int)$match["id_equipe_$side"],
-                    $match['code_competition'], self::MOTIF_UNSIGNED_SHEET, 'points', self::UNSIGNED_SHEET_POINTS)) {
+                    $match['code_competition'], self::MOTIF_UNSIGNED_SHEET, 'points', self::UNSIGNED_SHEET_POINTS,
+                    $detail)) {
                     // une ligne par équipe, rangée dans son historique (#425)
-                    $this->addActivity("Manquement constaté (feuille de match non signée à "
-                        . self::UNSIGNED_SHEET_DELAY_DAYS . " jours, sanction envisagée : 1 point en moins) : "
-                        . $match["equipe_$side"] . " — match " . $match['code_match'], $match["id_equipe_$side"]);
+                    $this->addActivity("Match " . $match['code_match'] . " pouvant être sanctionné en fin de saison "
+                        . "(feuille de match non signée à " . self::UNSIGNED_SHEET_DELAY_DAYS . " jours) : "
+                        . $detail, $match["id_equipe_$side"]);
                     $new = true;
                     $recorded++;
                 }
             }
             if ($new) {
-                $this->notify($match);
+                $this->notify($match, $detail);
             }
         }
         return $recorded;
     }
 
     /**
+     * Qui avait signé la feuille de match au moment du relevé (issue #531) :
+     * c'est la raison donnée aux deux responsables, et l'élément qui permet à
+     * la commission de ne sanctionner que l'équipe en faute.
+     */
+    public static function signatures_detail(array $match): string
+    {
+        $dom = (int)($match['is_sign_match_dom'] ?? 0) === 1;
+        $ext = (int)($match['is_sign_match_ext'] ?? 0) === 1;
+        $prefix = self::UNSIGNED_SHEET_DELAY_DAYS . " jours après le match, la feuille de match ";
+        if ($dom && !$ext) {
+            return $prefix . "était signée par {$match['equipe_dom']}, mais pas par {$match['equipe_ext']}.";
+        }
+        if ($ext && !$dom) {
+            return $prefix . "était signée par {$match['equipe_ext']}, mais pas par {$match['equipe_dom']}.";
+        }
+        return $prefix . "n'était signée par aucune des deux équipes.";
+    }
+
+    /**
      * Prévient les deux équipes, par la file d'emails.
      * @throws Exception
      */
-    private function notify(array $match): void
+    private function notify(array $match, string $detail): void
     {
         $destinations = array_filter(array($match['email_dom'] ?? '', $match['email_ext'] ?? ''));
         if (empty($destinations)) {
@@ -115,6 +141,7 @@ class MatchPenalty extends Generic
                 'equipe_dom' => htmlspecialchars($match['equipe_dom'], ENT_QUOTES),
                 'equipe_ext' => htmlspecialchars($match['equipe_ext'], ENT_QUOTES),
                 'date_reception' => htmlspecialchars($match['date_reception'], ENT_QUOTES),
+                'signatures' => htmlspecialchars($detail, ENT_QUOTES),
             ),
             implode(';', $destinations));
     }

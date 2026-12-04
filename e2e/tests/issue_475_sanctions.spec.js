@@ -56,7 +56,8 @@ test.describe('Issue #475 — sanctions décidées en réunion', () => {
         const rows = page.locator('tbody tr', { hasText: 'E2E475' });
         await expect(rows).toHaveCount(2, { timeout: 15000 });
         await expect(rows.first()).toContainText('à décider');
-        const rowOf = (s) => page.locator('tbody tr', { hasText: s.equipe }).filter({ hasText: 'E2E475' });
+        // cellule de l'équipe, exactement : le commentaire du relevé cite les deux équipes (#531)
+        const rowOf = (s) => rows.filter({ has: page.getByRole('cell', { name: s.equipe, exact: true }) });
 
         // appliquer la première : son point est retiré
         await rowOf(first).locator('input[type="checkbox"]').check();

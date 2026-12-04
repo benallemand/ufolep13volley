@@ -271,8 +271,10 @@ class Alerts extends Generic
         foreach ((new Sanction())->get_team_sanctions($id_equipe) as $s) {
             $match = empty($s['code_match']) ? '' : " (match {$s['code_match']})";
             if ($s['status'] === Sanction::STATUS_CONSTATEE) {
-                $alerts[] = $this->alert("Manquement constaté : {$s['motif_label']}$match. Sanction envisagée : "
-                    . mb_strtolower($s['sanction_label']) . ", en attente de décision de la commission",
+                // issue #531 : la raison, pas la sanction envisagée
+                $detail = empty($s['detail']) ? '' : " {$s['detail']}";
+                $alerts[] = $this->alert("Manquement constaté$match : {$s['motif_label']}.$detail "
+                    . "Le match pourra être sanctionné : la commission décidera en fin de saison",
                     'warning', 'showHelpPenalty', self::LINK_MATCHES);
             } else {
                 $alerts[] = $this->alert("Sanction appliquée le {$s['decided_on']} : {$s['sanction_label']} — "

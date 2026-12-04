@@ -129,7 +129,9 @@ class Sanction extends Generic
      *
      * @param mixed $ids identifiants de matchs joints par des virgules
      * @return array<int, array> une ligne par sanction : id_match, equipe,
-     *                           status, motif_label, sanction_label
+     *                           status, motif_label, sanction_label, detail
+     *                           (relevé automatique seulement : qui avait
+     *                           signé, issue #531)
      * @throws Exception
      */
     public function getMatchSanctions($ids = null): array
@@ -145,7 +147,8 @@ class Sanction extends Generic
             $bindings[] = array('type' => 'i', 'value' => $id);
         }
         $rows = $this->sql_manager->execute(
-            "SELECT s.id_match, e.nom_equipe AS equipe, s.status, s.motif, s.sanction_type, s.points
+            "SELECT s.id_match, e.nom_equipe AS equipe, s.status, s.motif, s.sanction_type, s.points,
+                    s.source, s.comment
              FROM sanctions s
              JOIN equipes e ON e.id_equipe = s.id_equipe
              WHERE s.id_match IN ($placeholders) AND s.status IN ('CONSTATEE', 'APPLIQUEE')
@@ -159,6 +162,7 @@ class Sanction extends Generic
                 'status' => $row['status'],
                 'motif_label' => self::MOTIFS[$row['motif']] ?? $row['motif'],
                 'sanction_label' => self::describe($row['sanction_type'], (int)$row['points']),
+                'detail' => self::public_detail($row),
             );
         }
         return $out;
@@ -172,7 +176,7 @@ class Sanction extends Generic
     public function get_team_sanctions(int $id_equipe): array
     {
         $rows = $this->sql_manager->execute(
-            "SELECT s.motif, s.sanction_type, s.points, s.status, m.code_match,
+            "SELECT s.motif, s.sanction_type, s.points, s.status, s.source, s.comment, m.code_match,
                     DATE_FORMAT(s.decided_at, '%d/%m/%Y') AS decided_on
              FROM sanctions s
              LEFT JOIN matches m ON m.id_match = s.id_match
@@ -184,8 +188,19 @@ class Sanction extends Generic
         foreach ($rows as &$row) {
             $row['motif_label'] = self::MOTIFS[$row['motif']] ?? $row['motif'];
             $row['sanction_label'] = self::describe($row['sanction_type'], (int)$row['points']);
+            $row['detail'] = self::public_detail($row);
         }
         return $rows;
+    }
+
+    /**
+     * Détail montré aux équipes et sur les listes de matchs : celui d'un
+     * relevé automatique (qui avait signé la feuille, issue #531). Le
+     * commentaire d'une sanction saisie à la main est réservé à la commission.
+     */
+    private static function public_detail(array $row): ?string
+    {
+        return ($row['source'] ?? '') === 'AUTO' && !empty($row['comment']) ? $row['comment'] : null;
     }
 
     // ---- saisie ----------------------------------------------------------
@@ -286,7 +301,7 @@ class Sanction extends Generic
      * @throws Exception
      */
     public function record_automatic(int $id_match, int $id_equipe, string $code_competition, string $motif,
-                                     string $sanction_type, int $points): bool
+                                     string $sanction_type, int $points, ?string $comment = null): bool
     {
         $exists = $this->sql_manager->execute(
             "SELECT 1 FROM sanctions WHERE id_match = ? AND id_equipe = ? AND motif = ? AND source = 'AUTO'",
@@ -299,8 +314,9 @@ class Sanction extends Generic
             return false;
         }
         $this->sql_manager->execute(
-            "INSERT INTO sanctions (code_competition, id_equipe, id_match, motif, sanction_type, points, source, status)
-             VALUES (?, ?, ?, ?, ?, ?, 'AUTO', 'CONSTATEE')",
+            "INSERT INTO sanctions (code_competition, id_equipe, id_match, motif, sanction_type, points, comment,
+                                    source, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, 'AUTO', 'CONSTATEE')",
             array(
                 array('type' => 's', 'value' => $code_competition),
                 array('type' => 'i', 'value' => $id_equipe),
@@ -308,6 +324,7 @@ class Sanction extends Generic
                 array('type' => 's', 'value' => $motif),
                 array('type' => 's', 'value' => $sanction_type),
                 array('type' => 'i', 'value' => $points),
+                array('type' => 's', 'value' => $comment),
             ));
         return true;
     }

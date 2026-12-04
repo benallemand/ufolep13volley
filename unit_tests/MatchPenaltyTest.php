@@ -8,7 +8,9 @@ require_once __DIR__ . '/../classes/MatchPenalty.php';
  * Issue #345 — feuille de match non signée 7 jours après le match (48 h avant
  * l'issue #456) : un manquement est relevé pour les deux équipes. Depuis #475,
  * c'est une sanction « constatée » (1 point envisagé) : le classement n'est
- * pas touché tant que la commission ne l'a pas appliquée.
+ * pas touché tant que la commission ne l'a pas appliquée. Depuis #531, les
+ * équipes n'apprennent que la raison (qui avait signé), jamais la sanction
+ * envisagée.
  *
  * Division de test « 95 » du championnat masculin, et une coupe de test `us`.
  * La mise en service est passée en paramètre (`$since`) : les matchs de test
@@ -127,6 +129,45 @@ class MatchPenaltyTest extends UfolepTestCase
         // issue #475 : rien n'est retiré avant la décision de la commission
         self::assertSame(0, $this->penalite('A'));
         self::assertSame(0, $this->penalite('B'));
+        // issue #531 : qui avait signé, gardé pour la commission et montré aux équipes
+        foreach ($rows as $row) {
+            self::assertSame('7 jours après le match, la feuille de match était signée par issue345 A, '
+                . 'mais pas par issue345 B.', $row['comment']);
+        }
+    }
+
+    /** Issue #531 : la raison dit qui n'avait pas signé, sans sanction envisagée. */
+    public function test_la_raison_dit_qui_n_avait_pas_signe(): void
+    {
+        $base = array('equipe_dom' => 'Dom', 'equipe_ext' => 'Ext');
+        self::assertStringContainsString('signée par Ext, mais pas par Dom',
+            MatchPenalty::signatures_detail($base + array('is_sign_match_dom' => 0, 'is_sign_match_ext' => 1)));
+        self::assertStringContainsString('signée par Dom, mais pas par Ext',
+            MatchPenalty::signatures_detail($base + array('is_sign_match_dom' => 1, 'is_sign_match_ext' => 0)));
+        self::assertStringContainsString("n'était signée par aucune des deux équipes",
+            MatchPenalty::signatures_detail($base + array('is_sign_match_dom' => 0, 'is_sign_match_ext' => 0)));
+
+        // la liste publique des sanctions d'un match montre cette raison
+        $id_match = $this->match('m', 'A', 'B', $this->days_ago(8), 0, 1);
+        $this->penalty->apply_unsigned_sheet_penalties($this->since);
+        $public = (new Sanction())->getMatchSanctions((string)$id_match);
+        self::assertCount(2, $public);
+        foreach ($public as $s) {
+            self::assertStringContainsString('signée par issue345 B, mais pas par issue345 A', $s['detail']);
+        }
+    }
+
+    /** Issue #531 : le commentaire d'une sanction saisie à la main reste réservé à la commission. */
+    public function test_le_commentaire_d_une_sanction_manuelle_n_est_pas_public(): void
+    {
+        $id_match = $this->match('m', 'A', 'B', date('Y-m-d'));
+        $this->sql->execute("INSERT INTO sanctions SET id_match = ?, id_equipe = ?, code_competition = 'm',
+                                 motif = 'feuille_non_signee', sanction_type = 'points', points = 1,
+                                 comment = 'note interne', source = 'MANUELLE'",
+            array(array('type' => 'i', 'value' => $id_match), array('type' => 'i', 'value' => $this->team['A'])));
+        $public = (new Sanction())->getMatchSanctions((string)$id_match);
+        self::assertCount(1, $public);
+        self::assertNull($public[0]['detail']);
     }
 
     public function test_une_seule_fois_par_match(): void
@@ -180,12 +221,18 @@ class MatchPenaltyTest extends UfolepTestCase
         self::assertSame(array('LEVEE', 'LEVEE'), array_column($rows, 'status'));
     }
 
-    /** L'email prévient que la commission décidera, sans annoncer de point retiré. */
+    /**
+     * L'email prévient que la commission décidera, et donne la raison, sans
+     * annoncer de sanction envisagée (issue #531).
+     */
     public function test_email_annonce_une_decision_de_la_commission(): void
     {
         $template = file_get_contents(__DIR__ . '/../templates/emails/penalty_unsigned_match_sheet.fr.html');
-        self::assertStringContainsString('réunion de fin de demi-saison', $template);
-        self::assertStringNotContainsString('est retiré', $template);
+        self::assertStringContainsString('%signatures%', $template);
+        self::assertStringContainsString('pourra faire l\'objet d\'une sanction', $template);
+        foreach (array('point', 'pénalité', 'est retiré') as $forbidden) {
+            self::assertStringNotContainsString($forbidden, $template);
+        }
     }
 
     /**
