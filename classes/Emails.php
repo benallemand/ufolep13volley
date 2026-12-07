@@ -1180,48 +1180,115 @@ class Emails extends Generic
         }
     }
 
+    /** Rappels des signatures manquantes : jours après le match (issue #538). */
+    const MISSING_SIGNATURES_REMINDER_DAYS = array(3, 6);
+
     /**
+     * Matchs passés, non certifiés, à qui il manque une signature ou un
+     * sondage, avec leur date limite et les rappels déjà envoyés.
+     * @throws Exception
+     */
+    private function get_matches_missing_signatures(): array
+    {
+        require_once __DIR__ . '/MatchPenalty.php';
+        return $this->sql_manager->execute(file_get_contents(__DIR__ . '/../sql/match_missing_sheets.sql'),
+            array(array('type' => 'i', 'value' => MatchPenalty::UNSIGNED_SHEET_DELAY_DAYS)));
+    }
+
+    /** Adresses des responsables des équipes à qui il manque quelque chose. */
+    private static function missing_signatures_recipients(array $data): string
+    {
+        $target_mails = array();
+        foreach (array('dom', 'ext') as $side) {
+            if (($data["is_sign_team_$side"] != 'ok'
+                    || $data["is_sign_match_$side"] != 'ok'
+                    || $data["is_survey_filled_$side"] != 'ok')
+                && !empty($data["email_$side"])) {
+                $target_mails[] = $data["email_$side"];
+            }
+        }
+        return implode(';', $target_mails);
+    }
+
+    private static function missing_signatures_data(array $data): array
+    {
+        return array(
+            'code_match' => $data['code_match'],
+            'equipe_dom' => $data['equipe_dom'],
+            'equipe_ext' => $data['equipe_ext'],
+            'date_reception' => $data['date_reception'],
+            'is_sign_team_dom' => $data['is_sign_team_dom'],
+            'is_sign_match_dom' => $data['is_sign_match_dom'],
+            'is_survey_filled_dom' => $data['is_survey_filled_dom'],
+            'is_sign_team_ext' => $data['is_sign_team_ext'],
+            'is_sign_match_ext' => $data['is_sign_match_ext'],
+            'is_survey_filled_ext' => $data['is_survey_filled_ext'],
+        );
+    }
+
+    /**
+     * Rappel du lundi : matchs dont la date limite est passée et qui sont
+     * encore incomplets. Avant la date limite, les rappels de J+3 et J+6 s'en
+     * chargent (issue #538).
      * @throws Exception
      */
     public function insert_mail_match_not_fully_signed(): void
     {
-        $result = $this->sql_manager->execute(file_get_contents(__DIR__ . '/../sql/match_missing_sheets.sql'));
-        if (count($result) == 0) {
-            return;
-        }
-        foreach ($result as $data) {
-            $target_mails = array();
-            if ($data['is_sign_team_dom'] != 'ok'
-                || $data['is_sign_match_dom'] != 'ok'
-                || $data['is_survey_filled_dom'] != 'ok') {
-                $target_mails[] = $data['email_dom'];
+        foreach ($this->get_matches_missing_signatures() as $data) {
+            if (!$data['is_deadline_passed']) {
+                continue;
             }
-            if ($data['is_sign_team_ext'] != 'ok'
-                || $data['is_sign_match_ext'] != 'ok'
-                || $data['is_survey_filled_ext'] != 'ok'
-            ) {
-                $target_mails[] = $data['email_ext'];
-            }
-            $email = implode(';', $target_mails);
+            $email = self::missing_signatures_recipients($data);
             if (empty($email)) {
                 continue;
             }
             $this->insert_generic_email(
                 __DIR__ . '/../templates/emails/send_mail_match_not_fully_signed.fr.html',
-                array(
-                    'code_match' => $data['code_match'],
-                    'equipe_dom' => $data['equipe_dom'],
-                    'equipe_ext' => $data['equipe_ext'],
-                    'is_sign_team_dom' => $data['is_sign_team_dom'],
-                    'is_sign_match_dom' => $data['is_sign_match_dom'],
-                    'is_survey_filled_dom' => $data['is_survey_filled_dom'],
-                    'is_sign_team_ext' => $data['is_sign_team_ext'],
-                    'is_sign_match_ext' => $data['is_sign_match_ext'],
-                    'is_survey_filled_ext' => $data['is_survey_filled_ext'],
-                ),
+                self::missing_signatures_data($data),
                 $email
             );
         }
+    }
+
+    /**
+     * Rappels des signatures manquantes à J+3 puis J+6 (dernier rappel), avant
+     * la date limite, aux seules équipes à qui il manque quelque chose (issue
+     * #538). Chaque rappel est noté dans `match_reminders` : jamais deux fois
+     * le même, et un rappel manqué part le lendemain tant que la date limite
+     * n'est pas passée (au-delà de J+6, seul le dernier rappel part).
+     * @return int nombre de rappels mis en file
+     * @throws Exception
+     */
+    public function insert_mail_missing_signatures_reminders(): int
+    {
+        [$first, $last] = self::MISSING_SIGNATURES_REMINDER_DAYS;
+        $count = 0;
+        foreach ($this->get_matches_missing_signatures() as $data) {
+            $days = (int)$data['days_since_match'];
+            if ($data['is_deadline_passed'] || $days < $first) {
+                continue;
+            }
+            $step = $days >= $last ? $last : $first;
+            if ($data["is_reminded_$step"]) {
+                continue;
+            }
+            $email = self::missing_signatures_recipients($data);
+            if (!empty($email)) {
+                $this->insert_generic_email(
+                    __DIR__ . '/../templates/emails/match_missing_signatures_reminder.fr.html',
+                    array_merge(self::missing_signatures_data($data), array(
+                        'reminder' => $step === $last ? 'dernier rappel' : 'rappel',
+                        'deadline_notice' => $this->match_sheet_deadline_notice($data),
+                    )),
+                    $email
+                );
+                $count++;
+            }
+            // noté même sans destinataire : pas de nouvelle tentative chaque jour
+            $this->sql_manager->execute("INSERT IGNORE INTO match_reminders SET id_match = ?, step = ?",
+                array(array('type' => 'i', 'value' => (int)$data['id_match']), array('type' => 'i', 'value' => $step)));
+        }
+        return $count;
     }
 
     /**
