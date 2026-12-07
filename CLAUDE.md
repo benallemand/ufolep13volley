@@ -446,8 +446,8 @@ ufolep13volley.org → Tâches planifiées - Cron), en ligne de commande :
 | Commande | Crontab | Langage | Rôle |
 |---|---|---|---|
 | `www/cron/hourly.php` | `48 * * * *` | PHP 8.5 | manquements automatiques (sanctions constatées), puis envoi de la file d'e-mails |
-| `www/cron/daily.php` | `30 11 * * *` | PHP 8.5 | mise en file du résumé d'activité |
-| `www/cron/weekly.php` | `6 6 * * 1` (lundi) | PHP 8.5 | mise en file des relances hebdomadaires (matchs non saisis, prochains matchs, licences, feuilles non signées…) |
+| `www/cron/daily.php` | `30 11 * * *` | PHP 8.5 | mise en file des rappels de signatures à J+3 et J+6 (#538), puis du résumé d'activité |
+| `www/cron/weekly.php` | `6 6 * * 1` (lundi) | PHP 8.5 | mise en file des relances hebdomadaires (matchs non saisis, prochains matchs, licences, signatures manquantes après la date limite…) |
 | `stats/cron-archive.sh` | `25 * * * *` | Autre (shell) | archivage Matomo (`~/stats`) |
 
 Les crons OVH ont **leur propre environnement**, différent du SSH : en SSH,
@@ -461,6 +461,18 @@ en SSH. Journal des crons : `https://logs.cluster120.hosting.ovh.net/ufolep13vol
   envois groupés. **Ne jamais tester un cron en ouvrant son URL.**
 - Langage des crons PHP = version du site (`.ovhconfig`) : à changer dans le
   manager à chaque montée de version.
+
+**Rappels des signatures manquantes (issue #538).** Fiche équipe, feuille de
+match ou sondage manquant : le cron quotidien relance à **J+3** puis à **J+6**
+(« dernier rappel »), avant la date limite de J+7 à l'heure du match
+(`MatchPenalty::unsigned_sheet_deadline`), et seulement les équipes à qui il
+manque quelque chose (`Emails::insert_mail_missing_signatures_reminders`).
+Chaque rappel est noté dans `match_reminders` (migration `035`) : jamais deux
+fois le même ; un rappel manqué part le lendemain, et au-delà de J+6 seul le
+dernier part. Le rappel du lundi (`insert_mail_match_not_fully_signed`) ne
+garde que les matchs dont la date limite est passée. Avant, il était le seul
+rappel : un match du lundi était relancé le lundi suivant, le jour même de la
+date limite.
 
 > **Historique.** Du 21/10 au 07/11/2026, l'environnement des crons du cluster
 > 120 n'avait plus aucun PHP (`/usr/local/phpX.Y/bin/php` introuvable). GitHub
@@ -1430,7 +1442,7 @@ mêmes verrous.
 `pages/components/match/*Step.js`) : présents → fiche équipes → le match (live
 scoring, forfait) → score → feuille de match → sondage. Liens d'étape par
 ancre : `match.html?id_match=…#presents|fiche|match|score|feuille|sondage`
-(`Emails::match_url`, `getNextMatchActionForSide`, rappel hebdomadaire
+(`Emails::match_url`, `getNextMatchActionForSide`, rappels des signatures
 `sql/match_missing_sheets.sql`).
 
 - **Présents** : liste commune, chaque responsable coche les joueurs des deux
