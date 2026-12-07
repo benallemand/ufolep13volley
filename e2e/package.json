@@ -6,7 +6,7 @@
     "test:headed": "npx playwright test --headed"
   },
   "dependencies": {
-    "@playwright/test": "1.65.1",
+    "@playwright/test": "1.65.2",
     "mysql2": "^3.11.0"
   }
 }
