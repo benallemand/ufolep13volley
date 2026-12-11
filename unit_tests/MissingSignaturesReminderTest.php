@@ -85,6 +85,18 @@ class MissingSignaturesReminderTest extends UfolepTestCase
         return $code;
     }
 
+    /** Forfait de B déclaré il y a $days jours : 25-0 sur trois sets, aucune fiche équipe. */
+    private function forfeit(int $days, bool $sign_dom, bool $sign_ext): string
+    {
+        $code = $this->match($days, false, false);
+        $this->sql->execute(
+            "UPDATE matches SET set_1_dom = 25, set_2_dom = 25, set_3_dom = 25, set_1_ext = 0, set_2_ext = 0, set_3_ext = 0,
+                is_sign_match_dom = ?, is_sign_match_ext = ? WHERE code_match = ?",
+            array(array('type' => 'i', 'value' => (int)$sign_dom), array('type' => 'i', 'value' => (int)$sign_ext),
+                  array('type' => 's', 'value' => $code)));
+        return $code;
+    }
+
     private function emails_for(string $code): array
     {
         return $this->sql->execute("SELECT * FROM emails WHERE subject LIKE ? ORDER BY id",
@@ -173,6 +185,26 @@ class MissingSignaturesReminderTest extends UfolepTestCase
         $code = $this->match(3, false, false);
         $this->emails->insert_mail_missing_signatures_reminders();
         $this->assertSame('a@issue538.test;b@issue538.test', $this->emails_for($code)[0]['to_email']);
+    }
+
+    /** Forfait : ni fiche équipe ni sondage réclamés ; seule l'équipe qui n'a pas signé la feuille est relancée. */
+    public function test_forfait_seule_la_feuille_de_match_est_reclamee(): void
+    {
+        $code = $this->forfeit(3, true, false);
+        $this->emails->insert_mail_missing_signatures_reminders();
+        $emails = $this->emails_for($code);
+        $this->assertCount(1, $emails);
+        $this->assertSame('b@issue538.test', $emails[0]['to_email']);
+        $this->assertStringContainsString('sans objet (forfait)', $emails[0]['body']);
+        $this->assertStringNotContainsString('#presents', $emails[0]['body']);
+    }
+
+    public function test_forfait_feuilles_signees_pas_de_rappel(): void
+    {
+        // sondages non remplis : pas exigés pour un forfait
+        $code = $this->forfeit(3, true, true);
+        $this->emails->insert_mail_missing_signatures_reminders();
+        $this->assertCount(0, $this->emails_for($code));
     }
 
     public function test_le_rappel_du_lundi_ne_garde_que_les_matchs_hors_delai(): void

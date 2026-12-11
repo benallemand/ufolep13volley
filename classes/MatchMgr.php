@@ -174,6 +174,10 @@ class MatchMgr extends Generic
      * @param bool $presentsFilled Les joueurs présents de ce camp sont-ils saisis ?
      *        (à calculer par l'appelant : is_match_player_filled de matchs_view n'est
      *        PAS fiable côté camp — il vaut 1 même pour un état d'erreur "fiche non remplie".)
+     * Un forfait ne demande ni présents ni fiche équipe (#344) : il est reconnu
+     * comme sur la page du match (`utils/signatureSteps.js`), par `is_forfait`
+     * (qui ne vaut 1 qu'une fois les deux feuilles signées) ou par un score
+     * saisi sans aucune fiche équipe signée.
      * @return array|null ['action','label','url'] ou null si plus rien à faire
      */
     public function getNextMatchActionForSide(array $match, string $side, bool $presentsFilled): ?array
@@ -183,11 +187,13 @@ class MatchMgr extends Generic
         $scoreFilled = (int)($match['is_match_score_filled'] ?? 0) === 1;
         $signMatch = (int)($match['is_sign_match_' . $side] ?? 0) === 1;
         $surveyFilled = (int)($match['is_survey_filled_' . $side] ?? 0) === 1;
+        $frozen = (int)($match['is_sign_team_dom'] ?? 0) === 1 || (int)($match['is_sign_team_ext'] ?? 0) === 1;
+        $forfeit = (int)($match['is_forfait'] ?? 0) === 1 || ($scoreFilled && !$frozen);
 
-        if (!$presentsFilled) {
+        if (!$presentsFilled && !$forfeit) {
             return ['action' => 'fill_players', 'label' => 'Remplir les joueurs présents', 'url' => '/match.html?id_match=' . $id . '#presents'];
         }
-        if (!$signTeam) {
+        if (!$signTeam && !$forfeit) {
             return ['action' => 'sign_team', 'label' => 'Signer la fiche équipe', 'url' => '/match.html?id_match=' . $id . '#presents'];
         }
         if (!$scoreFilled) {

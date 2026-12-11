@@ -1195,15 +1195,18 @@ class Emails extends Generic
             array(array('type' => 'i', 'value' => MatchPenalty::UNSIGNED_SHEET_DELAY_DAYS)));
     }
 
-    /** Adresses des responsables des équipes à qui il manque quelque chose. */
+    /**
+     * Adresses des responsables des équipes à qui il manque quelque chose.
+     * Forfait : seule la feuille de match est exigée.
+     */
     private static function missing_signatures_recipients(array $data): string
     {
         $target_mails = array();
         foreach (array('dom', 'ext') as $side) {
-            if (($data["is_sign_team_$side"] != 'ok'
-                    || $data["is_sign_match_$side"] != 'ok'
-                    || $data["is_survey_filled_$side"] != 'ok')
-                && !empty($data["email_$side"])) {
+            $missing = $data["is_sign_match_$side"] != 'ok'
+                || (!$data['is_forfeit']
+                    && ($data["is_sign_team_$side"] != 'ok' || $data["is_survey_filled_$side"] != 'ok'));
+            if ($missing && !empty($data["email_$side"])) {
                 $target_mails[] = $data["email_$side"];
             }
         }
