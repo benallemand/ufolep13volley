@@ -145,6 +145,30 @@ class MatchManagerTest extends UfolepTestCase
         $this->assertEquals('sign_team', $this->match_manager->getNextMatchActionForSide($m, 'ext', true)['action']);
     }
 
+    /**
+     * Forfait (#344) : ni présents ni fiche équipe. Score saisi sans fiche
+     * signée, puis `is_forfait` une fois les deux feuilles signées : il reste
+     * la feuille de match, puis le sondage, comme sur la page du match.
+     */
+    public function test_getNextMatchActionForSide_forfait_sans_presents_ni_fiche(): void
+    {
+        $m = array(
+            'id_match' => 'UT_2',
+            'is_forfait' => 0,
+            'is_sign_team_dom' => 0, 'is_sign_team_ext' => 0,
+            'is_match_score_filled' => 1,
+            'is_sign_match_dom' => 0, 'is_sign_match_ext' => 0,
+            'is_survey_filled_dom' => 0, 'is_survey_filled_ext' => 0,
+        );
+        foreach (array('dom', 'ext') as $side) {
+            $this->assertEquals('sign_match', $this->match_manager->getNextMatchActionForSide($m, $side, false)['action']);
+        }
+        $m = array_merge($m, array('is_forfait' => 1, 'is_sign_match_dom' => 1, 'is_sign_match_ext' => 1));
+        $this->assertEquals('fill_survey', $this->match_manager->getNextMatchActionForSide($m, 'dom', false)['action']);
+        $m = array_merge($m, array('is_survey_filled_dom' => 1));
+        $this->assertNull($this->match_manager->getNextMatchActionForSide($m, 'dom', false));
+    }
+
     protected function setUp(): void
     {
         parent::setUp();
