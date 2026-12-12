@@ -97,6 +97,13 @@ class Register extends Generic
         if (empty($id_club)) {
             throw new Exception("Le club de l'équipe à inscrire n'est pas déterminé !", 400);
         }
+        if ($from_club_space) {
+            // #542 : l'écran Inscriptions de l'admin reste libre (corrections)
+            self::assert_timeslots_complete(array(
+                'principal' => array($id_court_1, $day_court_1, $hour_court_1),
+                'secondaire' => array($id_court_2, $day_court_2, $hour_court_2),
+            ));
+        }
         $parameters = array(
             'new_team_name' => trim($new_team_name),
             'id_club' => $id_club,
@@ -187,6 +194,33 @@ class Register extends Generic
             throw new Exception(MESSAGE_REGISTER_DONE, 201);
         }
 
+    }
+
+    /**
+     * Créneaux de réception d'une demande déposée par un club (#542) : au
+     * moins un, et chacun complet (gymnase, jour, heure). Un créneau à moitié
+     * rempli est refusé plutôt qu'ignoré.
+     *
+     * @param array $slots libellé => [gymnase, jour, heure]
+     * @throws Exception
+     */
+    public static function assert_timeslots_complete(array $slots): void
+    {
+        $is_blank = static fn($value) => $value === null || trim((string)$value) === '' || $value === 'null';
+        $complete = 0;
+        foreach ($slots as $label => $slot) {
+            $filled = count(array_filter($slot, fn($value) => !$is_blank($value)));
+            if ($filled === 0) {
+                continue;
+            }
+            if ($filled < count($slot)) {
+                throw new Exception("Créneau de réception $label incomplet : indiquez le gymnase, le jour et l'heure.", 400);
+            }
+            $complete++;
+        }
+        if ($complete === 0) {
+            throw new Exception("Indiquez au moins un créneau de réception (gymnase, jour et heure).", 400);
+        }
     }
 
     /**

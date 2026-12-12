@@ -81,6 +81,8 @@ return array(
         'get' => 'admin',
         'getClubList' => 'public',
         'getMyClubTeams' => 'user',
+        // #542 : responsable pressenti choisi parmi les joueurs du club
+        'getMyClubPlayers' => 'user',
         'getMyClubs' => 'user',
     ),
     'commission' => array(
@@ -110,6 +112,8 @@ return array(
         'delete' => 'admin',
         'saveGymnasium' => 'admin',
         'getGymnasiums' => 'public',
+        // #542 : un responsable de club ajoute son gymnase (contrôle dans la méthode)
+        'createGymnasiumForMyClub' => 'user',
     ),
     'emails' => array(
         'get' => 'admin',

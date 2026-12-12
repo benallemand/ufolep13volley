@@ -1,4 +1,5 @@
 import {onError, onSuccess} from "../../../toaster.js";
+import GymnasiumCreateModal, {normalize} from "../form/GymnasiumCreateModal.js";
 
 /**
  * Issue #249 — Inscriptions des équipes par le responsable de club.
@@ -182,6 +183,28 @@ export default {
           </template>
 
           <p class="font-bold mt-2">Responsable pressenti de l'équipe</p>
+          <div v-if="clubPlayers.length > 0" class="relative" data-testid="leader-search">
+            <label class="input w-full">
+              <i class="fas fa-magnifying-glass opacity-50"></i>
+              <input type="search" v-model="leaderQuery" placeholder="Rechercher un joueur du club"
+                     @focus="leaderListOpen = true" @blur="closeLeaderList" autocomplete="off"/>
+            </label>
+            <ul v-if="leaderListOpen && leaderMatches.length > 0"
+                class="menu menu-sm bg-base-100 rounded-box shadow-lg w-full absolute z-20 mt-1 p-1 flex-nowrap max-h-64 overflow-y-auto">
+              <li v-for="p in leaderMatches" :key="p.id">
+                <a @mousedown.prevent="pickLeader(p)">
+                  <span>
+                    <span class="font-semibold">{{ p.prenom }} {{ p.nom }}</span>
+                    <span v-if="p.is_leader == 1" class="badge badge-sm badge-ghost ml-1">responsable d'équipe</span>
+                    <br/><span class="opacity-70">{{ p.email || 'sans email' }}<template v-if="p.telephone"> · {{ p.telephone }}</template></span>
+                  </span>
+                </a>
+              </li>
+            </ul>
+          </div>
+          <p v-if="clubPlayers.length > 0" class="text-xs opacity-60 italic">
+            Choisissez un joueur du club pour remplir les champs, ou saisissez-les.
+          </p>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <input type="text" v-model="form.leader_name" class="input w-full" placeholder="Nom" required/>
             <input type="text" v-model="form.leader_first_name" class="input w-full" placeholder="Prénom" required/>
@@ -189,42 +212,41 @@ export default {
             <input type="tel" v-model="form.leader_phone" class="input w-full" placeholder="Téléphone" required/>
           </div>
 
-          <p class="font-bold mt-2">Réception principale</p>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <select v-model="form.id_court_1" class="select w-full">
-              <option value="">Gymnase principal</option>
-              <option v-for="g in gymnasiums" :key="g.id" :value="g.id">{{ g.full_name }}</option>
-            </select>
-            <select v-model="form.day_court_1" class="select w-full">
-              <option value="">Jour</option>
-              <option v-for="d in days" :key="d" :value="d">{{ d }}</option>
-            </select>
-            <select v-model="form.hour_court_1" class="select w-full">
-              <option value="">Heure</option>
-              <option v-for="h in hours" :key="h" :value="h">{{ h }}</option>
-            </select>
-          </div>
-
-          <p class="font-bold mt-2">Réception secondaire</p>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <select v-model="form.id_court_2" class="select w-full">
-              <option value="">Gymnase secondaire</option>
-              <option v-for="g in gymnasiums" :key="g.id" :value="g.id">{{ g.full_name }}</option>
-            </select>
-            <select v-model="form.day_court_2" class="select w-full">
-              <option value="">Jour</option>
-              <option v-for="d in days" :key="d" :value="d">{{ d }}</option>
-            </select>
-            <select v-model="form.hour_court_2" class="select w-full">
-              <option value="">Heure</option>
-              <option v-for="h in hours" :key="h" :value="h">{{ h }}</option>
-            </select>
-          </div>
+          <template v-for="slot in slots" :key="slot.n">
+            <p class="font-bold mt-2">
+              Réception {{ slot.label }}
+              <span v-if="slot.n === 1" class="text-error">*</span>
+              <span v-else class="font-normal text-sm opacity-60">(facultative)</span>
+            </p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3" :data-testid="'timeslot-' + slot.n">
+              <div class="flex gap-1 md:col-span-2">
+                <select v-model="form['id_court_' + slot.n]" class="select w-full"
+                        :required="isSlotRequired(slot.n)">
+                  <option value="">Gymnase {{ slot.masculine }}</option>
+                  <option v-for="g in gymnasiums" :key="g.id" :value="g.id">{{ g.full_name }}</option>
+                </select>
+                <button type="button" class="btn btn-outline" title="Mon gymnase n'est pas dans la liste"
+                        :data-testid="'add-gymnasium-' + slot.n" @click="gymnasiumSlot = slot.n">
+                  <i class="fas fa-plus"></i><span class="hidden sm:inline">Ajouter</span>
+                </button>
+              </div>
+              <select v-model="form['day_court_' + slot.n]" class="select w-full" :required="isSlotRequired(slot.n)">
+                <option value="">Jour</option>
+                <option v-for="d in days" :key="d" :value="d">{{ d }}</option>
+              </select>
+              <select v-model="form['hour_court_' + slot.n]" class="select w-full" :required="isSlotRequired(slot.n)">
+                <option value="">Heure</option>
+                <option v-for="h in hours" :key="h" :value="h">{{ h }}</option>
+              </select>
+            </div>
+          </template>
           <p class="text-xs opacity-60 italic">
-            Si votre gymnase n'apparaît pas dans la liste, contactez
-            la commission via le
-            <a class="link" :href="$url('/pages/home.html#/contact')" target="_blank" rel="noopener">formulaire de contact</a>.
+            Au moins un créneau de réception est obligatoire, avec le gymnase, le jour et l'heure.
+            Si votre gymnase n'apparaît pas dans la liste, ajoutez-le avec le bouton « Ajouter ».
           </p>
+          <div v-if="timeslotError" class="alert alert-error text-sm py-2" data-testid="timeslot-error">
+            <i class="fas fa-triangle-exclamation"></i><span>{{ timeslotError }}</span>
+          </div>
 
           <label class="font-bold" for="remarks">Autres infos</label>
           <textarea id="remarks" v-model="form.remarks" class="textarea w-full"
@@ -237,8 +259,16 @@ export default {
             </button>
           </div>
         </form>
+
+        <gymnasium-create-modal v-if="gymnasiumSlot"
+                                :gymnasiums="gymnasiums"
+                                @close="gymnasiumSlot = null"
+                                @chosen="onGymnasiumChosen"/>
       </div>
     `,
+    components: {
+        GymnasiumCreateModal,
+    },
     data() {
         return {
             registrations: [],
@@ -251,9 +281,30 @@ export default {
             isLoading: false,
             days: DAYS,
             hours: HOURS,
+            // label : « réception principale » ; masculine : « gymnase / créneau principal »
+            slots: [
+                {n: 1, label: 'principale', masculine: 'principal'},
+                {n: 2, label: 'secondaire', masculine: 'secondaire'},
+            ],
+            // créneau (1 ou 2) pour lequel on ajoute un gymnase, null sinon
+            gymnasiumSlot: null,
+            timeslotError: '',
+            clubPlayers: [],
+            leaderQuery: '',
+            leaderListOpen: false,
         };
     },
     computed: {
+        // joueurs du club dont le nom, le prénom ou l'email contient tous les mots cherchés
+        leaderMatches() {
+            const words = normalize(this.leaderQuery).split(' ').filter((w) => w);
+            return this.clubPlayers
+                .filter((p) => {
+                    const label = normalize(`${p.prenom} ${p.nom} ${p.email || ''}`);
+                    return words.every((w) => label.includes(w));
+                })
+                .slice(0, 20);
+        },
         openCompetitions() {
             const now = new Date();
             return this.competitions.filter((c) => {
@@ -289,6 +340,9 @@ export default {
                 .catch(() => {});
             axios.get('/rest/action.php/court/getGymnasiums')
                 .then((r) => this.gymnasiums = r.data)
+                .catch(() => {});
+            axios.get('/rest/action.php/club/getMyClubPlayers')
+                .then((r) => this.clubPlayers = r.data)
                 .catch(() => {});
             axios.get('/rest/action.php/configuration/getRegisterSettings')
                 .then((r) => this.seedingTournamentWeek = r.data.seeding_tournament_week || '')
@@ -328,6 +382,7 @@ export default {
                 .catch((error) => onError(this, error));
         },
         onEditClick(r) {
+            this.timeslotError = '';
             this.mode = r.old_team_id ? 'renew' : 'new';
             this.form = {
                 id: r.id,
@@ -352,10 +407,61 @@ export default {
             window.scrollTo({top: document.body.scrollHeight, behavior: 'smooth'});
         },
         resetForm() {
+            this.timeslotError = '';
             this.form = emptyForm();
             this.mode = 'renew';
         },
+        pickLeader(player) {
+            this.form.leader_name = player.nom || '';
+            this.form.leader_first_name = player.prenom || '';
+            this.form.leader_email = player.email || '';
+            this.form.leader_phone = player.telephone || '';
+            this.leaderQuery = '';
+            this.leaderListOpen = false;
+        },
+        closeLeaderList() {
+            this.leaderListOpen = false;
+        },
+        slotValues(n) {
+            return [this.form['id_court_' + n], this.form['day_court_' + n], this.form['hour_court_' + n]];
+        },
+        // #542 : le créneau principal est obligatoire, le secondaire l'est
+        // dès qu'un de ses champs est rempli
+        isSlotRequired(n) {
+            return n === 1 || this.slotValues(n).some((v) => v !== '' && v !== null);
+        },
+        checkTimeslots() {
+            for (const slot of this.slots) {
+                const filled = this.slotValues(slot.n).filter((v) => v !== '' && v !== null).length;
+                if (filled > 0 && filled < 3) {
+                    return `Créneau de réception ${slot.masculine} incomplet : indiquez le gymnase, le jour et l'heure.`;
+                }
+            }
+            if (this.slots.every((slot) => this.slotValues(slot.n).every((v) => v === '' || v === null))) {
+                return 'Indiquez au moins un créneau de réception (gymnase, jour et heure).';
+            }
+            return '';
+        },
+        onGymnasiumChosen(id, created) {
+            const slot = this.gymnasiumSlot;
+            this.gymnasiumSlot = null;
+            const select = () => this.form['id_court_' + slot] = id;
+            if (!created) {
+                select();
+                return;
+            }
+            axios.get('/rest/action.php/court/getGymnasiums')
+                .then((r) => {
+                    this.gymnasiums = r.data;
+                    select();
+                })
+                .catch((error) => onError(this, error));
+        },
         handleSubmit() {
+            this.timeslotError = this.checkTimeslots();
+            if (this.timeslotError) {
+                return;
+            }
             const formData = new FormData();
             Object.entries(this.form).forEach(([key, value]) => {
                 if (typeof value === 'boolean') {

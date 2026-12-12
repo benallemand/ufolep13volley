@@ -20,6 +20,7 @@ class RegisterTest extends UfolepTestCase
     private ?int $id_competition = null;
     private ?int $id_club_1 = null;
     private ?int $id_club_2 = null;
+    private ?int $id_gym = null;
 
     protected function setUp(): void
     {
@@ -36,6 +37,7 @@ class RegisterTest extends UfolepTestCase
                 limit_register_date = CURRENT_DATE + INTERVAL 10 DAY");
         $this->id_club_1 = (int)$this->sql->execute("INSERT INTO clubs SET nom = 'rt club 1'");
         $this->id_club_2 = (int)$this->sql->execute("INSERT INTO clubs SET nom = 'rt club 2'");
+        $this->id_gym = $this->rt_gym();
     }
 
     protected function tearDown(): void
@@ -86,9 +88,10 @@ class RegisterTest extends UfolepTestCase
             'leader_first_name' => 'Test',
             'leader_email' => 'rt_leader@ufolep.test',
             'leader_phone' => '0600000000',
-            'id_court_1' => null,
-            'day_court_1' => null,
-            'hour_court_1' => null,
+            // #542 : un créneau complet est obligatoire depuis l'espace club
+            'id_court_1' => $this->id_gym,
+            'day_court_1' => 'Lundi',
+            'hour_court_1' => '20:00',
             'id_court_2' => null,
             'day_court_2' => null,
             'hour_court_2' => null,
@@ -189,6 +192,77 @@ class RegisterTest extends UfolepTestCase
         }
         $rows = $this->sql->execute("SELECT * FROM register WHERE new_team_name = 'RT Team E'");
         $this->assertEquals($this->id_club_2, (int)$rows[0]['id_club']);
+    }
+
+    // ---- #542 : créneaux de réception obligatoires et complets ---------------
+
+    public function test_club_leader_must_give_at_least_one_timeslot()
+    {
+        $this->connect_as_club_leader($this->id_club_1);
+        $this->expectExceptionMessage("Indiquez au moins un créneau de réception (gymnase, jour et heure).");
+        $this->call_register(['id_court_1' => '', 'day_court_1' => '', 'hour_court_1' => '']);
+    }
+
+    public function test_club_leader_cannot_give_an_incomplete_main_timeslot()
+    {
+        $this->connect_as_club_leader($this->id_club_1);
+        $this->expectExceptionMessage("Créneau de réception principal incomplet : indiquez le gymnase, le jour et l'heure.");
+        $this->call_register(['hour_court_1' => '']);
+    }
+
+    public function test_club_leader_cannot_give_an_incomplete_second_timeslot()
+    {
+        $this->connect_as_club_leader($this->id_club_1);
+        $this->expectExceptionMessage("Créneau de réception secondaire incomplet : indiquez le gymnase, le jour et l'heure.");
+        $this->call_register(['day_court_2' => 'Mardi']);
+    }
+
+    public function test_club_leader_may_give_only_the_second_timeslot()
+    {
+        $this->connect_as_club_leader($this->id_club_1);
+        try {
+            $this->call_register(['id_court_1' => 'null', 'day_court_1' => '', 'hour_court_1' => '',
+                'id_court_2' => $this->id_gym, 'day_court_2' => 'Mardi', 'hour_court_2' => '21:00']);
+            $this->fail("Une création réussie doit lever l'exception 201");
+        } catch (Exception $e) {
+            $this->assertEquals(201, $e->getCode(), $e->getMessage());
+        }
+    }
+
+    public function test_admin_registers_without_timeslot()
+    {
+        $this->connect_as_admin();
+        try {
+            $this->call_register(['id_club' => $this->id_club_2, 'new_team_name' => 'RT Team Sans Creneau',
+                'id_court_1' => null, 'day_court_1' => null, 'hour_court_1' => null]);
+            $this->fail("Une création réussie doit lever l'exception 201");
+        } catch (Exception $e) {
+            $this->assertEquals(201, $e->getCode(), "l'écran admin reste libre : " . $e->getMessage());
+        }
+    }
+
+    public function test_club_leader_lists_the_players_of_his_club_leaders_first()
+    {
+        require_once __DIR__ . '/../classes/Club.php';
+        $this->sql->execute("INSERT INTO joueurs SET nom = 'RTLEADER', prenom = 'Zoe', id_club = $this->id_club_1");
+        $leader = (int)$this->sql->execute("INSERT INTO joueurs SET nom = 'RTLEADER', prenom = 'Yann', id_club = $this->id_club_1");
+        $this->sql->execute("INSERT INTO joueurs SET nom = 'RTLEADER', prenom = 'Autre club', id_club = $this->id_club_2");
+        $team = $this->insert_team('RT Team Joueurs', $this->id_club_1);
+        $this->sql->execute("INSERT INTO joueur_equipe SET id_joueur = $leader, id_equipe = $team, is_leader = 1");
+
+        $this->connect_as_club_leader($this->id_club_1);
+        $players = (new Club())->getMyClubPlayers();
+
+        $this->assertSame(array('Yann', 'Zoe'), array_column($players, 'prenom'),
+            "les joueurs du club, responsables d'équipe d'abord, jamais ceux d'un autre club");
+    }
+
+    public function test_simple_team_leader_cannot_list_club_players()
+    {
+        require_once __DIR__ . '/../classes/Club.php';
+        $this->connect_as_team_leader(1);
+        $this->expectExceptionCode(403);
+        (new Club())->getMyClubPlayers();
     }
 
     // ---- Étape 2 : validation par l'admin -----------------------------------
