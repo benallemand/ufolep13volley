@@ -26,6 +26,15 @@ export default {
             </label>
             <input name="password" type="password" class="input" required/>
           </div>
+          <!-- #544 : jeton de 30 jours, à ne pas cocher sur un ordinateur partagé -->
+          <label class="flex select-none items-start gap-2 px-1 cursor-pointer">
+            <input name="remember" type="checkbox" value="1" class="checkbox checkbox-sm mt-0.5"
+                   data-testid="login-remember"/>
+            <span class="text-sm">
+              Se souvenir de moi pendant 30 jours
+              <span class="block text-xs text-base-content/60">À ne pas cocher sur un ordinateur partagé.</span>
+            </span>
+          </label>
           <div class="flex justify-between gap-2">
             <router-link to="/reset_password" class="btn btn-sm btn-ghost">
               <i class="fas fa-question"></i>mot de passe oublié
