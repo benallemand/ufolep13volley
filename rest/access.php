@@ -110,6 +110,8 @@ return array(
         'delete' => 'admin',
         'saveGymnasium' => 'admin',
         'getGymnasiums' => 'public',
+        // #542 : un responsable de club ajoute son gymnase (contrôle dans la méthode)
+        'createGymnasiumForMyClub' => 'user',
     ),
     'emails' => array(
         'get' => 'admin',

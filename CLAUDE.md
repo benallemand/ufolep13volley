@@ -1604,6 +1604,24 @@ n'est pas repris dans le formulaire (`get_survey` renvoie un formulaire neuf).
 Un sondage ne se relit que par l'équipe sondeuse : `Survey::getSql()` passe par
 `users_teams`. Celui d'un admin hors équipe s'enregistre mais ne se relit pas.
 
+### Créneaux et gymnases à l'inscription (issue #542)
+
+- Depuis l'espace club, une demande exige **au moins un créneau de réception
+  complet** (gymnase, jour, heure), et chaque créneau commencé doit être
+  complet : `Register::assert_timeslots_complete`, refus 400. L'écran
+  Inscriptions de l'admin reste libre (corrections de la commission).
+- Un gymnase absent de la liste s'ajoute depuis le formulaire
+  (`GymnasiumCreateModal.js` → `court/createGymnasiumForMyClub`, niveau `user`,
+  responsable de club ou admin). Adresse complète obligatoire, code postal à
+  5 chiffres ; refus 409 si le gymnase existe déjà (même nom ou même adresse
+  dans la même ville, abréviations de voie développées, ou GPS à moins de
+  30 m). Créé avec 1 terrain et une remarque « à vérifier » pour la commission.
+- L'autocomplétion interroge **depuis le navigateur** l'API publique du
+  recensement des équipements sportifs (Data ES, `equipements.sports.gouv.fr`,
+  CORS ouvert) : région PACA, salles multisports ou équipements de volley
+  couverts. Si elle ne répond pas, la saisie manuelle reste possible. Les E2E
+  simulent ses réponses (`page.route`).
+
 ### Décisions sur une inscription : valider, refuser, dévalider (issue #376)
 
 `register.status` vaut `PENDING`, `VALIDATED` ou `REFUSED`. Chaque décision de

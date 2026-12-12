@@ -79,6 +79,11 @@ test.describe('Issue #249 — Inscriptions par le responsable de club', () => {
         await page.fill('input[placeholder="Prénom"]', 'Jean');
         await page.fill('input[placeholder="Email"]', 'e2e_reg_leader@ufolep.test');
         await page.fill('input[placeholder="Téléphone"]', '0600000000');
+        // #542 : un créneau de réception complet est obligatoire
+        const slot = page.getByTestId('timeslot-1').locator('select');
+        await slot.nth(0).selectOption(String(setupData.id_gym));
+        await slot.nth(1).selectOption('Jeudi');
+        await slot.nth(2).selectOption('20:30');
         await page.click('form button[type="submit"]');
 
         const card = page.locator('.card', { hasText: 'E2E Reg Team New' });

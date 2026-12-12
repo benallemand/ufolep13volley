@@ -43,7 +43,8 @@ try {
     // parcours « réengager une équipe » (pré-remplissage)
     $id_team = $sql->execute(
         "INSERT INTO equipes SET code_competition = 'zz', nom_equipe = 'E2E Reg Team Old', id_club = $id_club");
-    $id_gym = $sql->execute("INSERT INTO gymnase SET nom = 'E2E Reg Gym', nb_terrain = 2");
+    $id_gym = $sql->execute(
+        "INSERT INTO gymnase SET nom = 'E2E Reg Gym', adresse = '1 rue des Tests', code_postal = 99542, ville = 'E2E Regville', nb_terrain = 2");
     $sql->execute(
         "INSERT INTO creneau SET id_gymnase = $id_gym, jour = 'Mardi', heure = '20:30', id_equipe = $id_team, usage_priority = 1");
     $id_player = $sql->execute(
@@ -56,6 +57,7 @@ try {
         'id_competition' => (int)$id_competition,
         'id_club' => (int)$id_club,
         'id_team' => (int)$id_team,
+        'id_gym' => (int)$id_gym,
     ]);
 } catch (Exception $exception) {
     http_response_code(500);

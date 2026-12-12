@@ -210,13 +210,13 @@ export default {
             </a>
           </div>
           <div v-if="!isConnected" class="flex gap-1">
-            <router-link :to="'/login'">
-              <a class="btn btn-ghost">
-                <span><i class="fas fa-right-to-bracket mr-2"/>Connexion</span>
-              </a>
+            <router-link :to="'/login'" class="btn btn-primary" data-testid="navbar-login">
+              <span><i class="fas fa-right-to-bracket mr-2"/>Connexion</span>
             </router-link>
           </div>
-          <a class="btn btn-accent" :href="$url('/register.php')">
+          <!-- #542 : réservé aux responsables de club connectés -->
+          <a v-if="isConnected && user.is_club_leader" class="btn btn-ghost" data-testid="navbar-register"
+             :href="$url('/register.php')">
             <span><i class="fas fa-user-plus mr-2"/>Inscrire une équipe</span>
           </a>
           </div>

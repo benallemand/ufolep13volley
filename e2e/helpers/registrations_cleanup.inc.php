@@ -12,5 +12,7 @@ $sql->execute("DELETE FROM joueurs WHERE nom = 'REGLEADER'");
 $sql->execute("DELETE FROM creneau WHERE id_equipe IN (SELECT id_equipe FROM equipes WHERE code_competition = 'zz')");
 $sql->execute("DELETE FROM equipes WHERE code_competition = 'zz'");
 $sql->execute("DELETE FROM gymnase WHERE nom = 'E2E Reg Gym'");
+// #542 : gymnases ajoutés par le club pendant le parcours
+$sql->execute("DELETE FROM gymnase WHERE ville = 'E2E Regville'");
 $sql->execute("DELETE FROM clubs WHERE nom = 'E2E Reg Club'");
 $sql->execute("DELETE FROM competitions WHERE code_competition = 'zz'");

@@ -82,6 +82,8 @@ test.describe('Issue #376 — refus d\'une demande d\'inscription', () => {
         await expect(principal.locator('option')).not.toHaveCount(1, { timeout: 10000 });
         await principal.selectOption({ index: 1 });
         await page.locator('select', { has: page.locator('option', { hasText: 'Jour' }) }).first().selectOption('Mardi');
+        // #542 : le créneau doit être complet
+        await page.locator('select', { has: page.locator('option', { hasText: 'Heure' }) }).first().selectOption('20:00');
         await page.click('form button[type="submit"]');
 
         const corrigee = page.locator('.card', { hasText: 'E2E Reg Team Volante' });
