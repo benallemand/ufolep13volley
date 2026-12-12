@@ -200,7 +200,7 @@ export default {
               <div class="flex gap-1 md:col-span-2">
                 <select v-model="form['id_court_' + slot.n]" class="select w-full"
                         :required="isSlotRequired(slot.n)">
-                  <option value="">Gymnase {{ slot.label }}</option>
+                  <option value="">Gymnase {{ slot.masculine }}</option>
                   <option v-for="g in gymnasiums" :key="g.id" :value="g.id">{{ g.full_name }}</option>
                 </select>
                 <button type="button" class="btn btn-outline" title="Mon gymnase n'est pas dans la liste"
@@ -259,7 +259,11 @@ export default {
             isLoading: false,
             days: DAYS,
             hours: HOURS,
-            slots: [{n: 1, label: 'principale'}, {n: 2, label: 'secondaire'}],
+            // label : « réception principale » ; masculine : « gymnase / créneau principal »
+            slots: [
+                {n: 1, label: 'principale', masculine: 'principal'},
+                {n: 2, label: 'secondaire', masculine: 'secondaire'},
+            ],
             // créneau (1 ou 2) pour lequel on ajoute un gymnase, null sinon
             gymnasiumSlot: null,
             timeslotError: '',
@@ -381,7 +385,7 @@ export default {
             for (const slot of this.slots) {
                 const filled = this.slotValues(slot.n).filter((v) => v !== '' && v !== null).length;
                 if (filled > 0 && filled < 3) {
-                    return `Créneau de réception ${slot.label} incomplet : indiquez le gymnase, le jour et l'heure.`;
+                    return `Créneau de réception ${slot.masculine} incomplet : indiquez le gymnase, le jour et l'heure.`;
                 }
             }
             if (this.slots.every((slot) => this.slotValues(slot.n).every((v) => v === '' || v === null))) {

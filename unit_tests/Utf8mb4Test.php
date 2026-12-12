@@ -71,6 +71,7 @@ class Utf8mb4Test extends UfolepTestCase
         $this->sql->execute("DELETE FROM register WHERE leader_email = 'ut334@ufolep.test'");
         $this->sql->execute("DELETE FROM competitions WHERE code_competition = 'u4'");
         $this->sql->execute("DELETE FROM clubs WHERE nom = 'ut334 club'");
+        $this->sql->execute("DELETE FROM gymnase WHERE nom = 'ut334 gymnase'");
     }
 
     /**
@@ -134,12 +135,14 @@ class Utf8mb4Test extends UfolepTestCase
     {
         $nom = 'Coupe 6x6 Feminin' . self::ETROITE . '?';
         $this->connect_as_club_leader($this->id_club);
+        // #542 : un créneau de réception complet est obligatoire
+        $id_gym = (int)$this->sql->execute("INSERT INTO gymnase SET nom = 'ut334 gymnase'");
 
         try {
             (new Register())->register(
                 $nom, $this->id_club, $this->id_competition, null,
                 'UT334', 'Test', 'ut334@ufolep.test', '0600000000',
-                null, null, null, null, null, null, 'test');
+                $id_gym, 'Lundi', '20:00', null, null, null, 'test');
             self::fail("une creation reussie leve l'exception 201 (message de confirmation)");
         } catch (Exception $e) {
             self::assertSame(201, $e->getCode(), $e->getMessage());
