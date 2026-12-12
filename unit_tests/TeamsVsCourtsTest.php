@@ -38,10 +38,20 @@ class TeamsVsCourtsTest extends UfolepTestCase
         $this->sql->execute("DELETE FROM clubs WHERE nom LIKE 'tv club %'");
     }
 
-    /** Un club et ses demandes, toutes sur le même créneau du gymnase de test. */
-    private function club(string $name, array $statuses): void
+    /** Championnat masculin de la base (seed) : calendrier « Championnats ». */
+    private function championship(): int
     {
-        $id_club = (int)$this->sql->execute("INSERT INTO clubs SET nom = ?", array(array('type' => 's', 'value' => $name)));
+        return (int)$this->sql->execute("SELECT id FROM competitions WHERE code_competition = 'm' LIMIT 1")[0]['id'];
+    }
+
+    /**
+     * Un club et ses demandes, toutes sur le même créneau du gymnase de test.
+     * Par défaut dans la compétition de test, qui compte comme une coupe.
+     */
+    private function club(string $name, array $statuses, ?int $id_competition = null, ?int $id_club = null): int
+    {
+        $id_club = $id_club ?? (int)$this->sql->execute("INSERT INTO clubs SET nom = ?", array(array('type' => 's', 'value' => $name)));
+        $prefix = $id_competition === null ? '' : 'champ ';
         foreach ($statuses as $i => $status) {
             $this->sql->execute(
                 "INSERT INTO register SET new_team_name = ?, id_club = ?, id_competition = ?,
@@ -49,13 +59,14 @@ class TeamsVsCourtsTest extends UfolepTestCase
                      leader_phone = '0600000000', status = ?,
                      id_court_1 = ?, day_court_1 = 'Lundi', hour_court_1 = '20:00'",
                 array(
-                    array('type' => 's', 'value' => "TV Team $name $i"),
+                    array('type' => 's', 'value' => "TV Team $prefix$name $i"),
                     array('type' => 'i', 'value' => $id_club),
-                    array('type' => 'i', 'value' => $this->id_competition),
+                    array('type' => 'i', 'value' => $id_competition ?? $this->id_competition),
                     array('type' => 's', 'value' => $status),
                     array('type' => 'i', 'value' => $this->id_court),
                 ));
         }
+        return $id_club;
     }
 
     /** @return array<string, array> lignes de l'indicateur pour les clubs de test, par nom */
@@ -91,5 +102,27 @@ class TeamsVsCourtsTest extends UfolepTestCase
         $this->club('tv club refus', array('PENDING', 'PENDING', 'REFUSED'));
 
         $this->assertSame(array(), $this->alerts());
+    }
+
+    public function test_championnats_et_coupes_se_comptent_separement(): void
+    {
+        // #546 : un créneau × un terrain = 2 équipes en championnat ET 2 en
+        // coupe, les deux calendriers ne se chevauchant pas
+        $id_club = $this->club('tv club deux calendriers', array('PENDING', 'VALIDATED'));
+        $this->club('tv club deux calendriers', array('PENDING', 'VALIDATED'), $this->championship(), $id_club);
+
+        $this->assertSame(array(), $this->alerts());
+    }
+
+    public function test_le_depassement_indique_son_calendrier(): void
+    {
+        $id_club = $this->club('tv club coupes', array('PENDING', 'PENDING'));
+        $this->club('tv club coupes', array('PENDING', 'PENDING', 'PENDING'), $this->championship(), $id_club);
+
+        $alerts = $this->alerts();
+        $this->assertSame(array('tv club coupes'), array_keys($alerts));
+        $this->assertSame('Championnats', $alerts['tv club coupes']['calendrier']);
+        $this->assertEquals(3, $alerts['tv club coupes']['nombre_equipes_inscrites']);
+        $this->assertEquals(1, $alerts['tv club coupes']['equipes_en_trop']);
     }
 }

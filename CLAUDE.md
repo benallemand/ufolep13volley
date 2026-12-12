@@ -1640,6 +1640,15 @@ Un sondage ne se relit que par l'équipe sondeuse : `Survey::getSql()` passe par
   couverts. Si elle ne répond pas, la saisie manuelle reste possible. Les E2E
   simulent ses réponses (`page.route`).
 
+### Terrains vs Equipes : un calcul par calendrier (issue #546)
+
+L'alerte « Inscriptions - Terrains vs Equipes » (`sql/indicator-teams-vs-courts.sql`)
+compare, par club, les équipes inscrites à la capacité de ses créneaux demandés
+(créneaux distincts × terrains × 2). Championnats (`m`, `f`, `mo`) et coupes ne
+se chevauchent pas dans le calendrier : équipes et créneaux se comptent
+**séparément** pour chacun (colonne `calendrier`), un club peut donc avoir deux
+lignes.
+
 ### Décisions sur une inscription : valider, refuser, dévalider (issue #376)
 
 `register.status` vaut `PENDING`, `VALIDATED` ou `REFUSED`. Chaque décision de
