@@ -99,4 +99,11 @@ if (!defined('UFOLEP_BOOTSTRAPPED')) {
             'samesite' => 'Lax',
         ]);
     }
+
+    // #544 : "Se souvenir de moi" -- session disparue, cookie present : on la
+    // rouvre. Rien a faire (ni base, ni session) pour les autres visiteurs.
+    if (PHP_SAPI !== 'cli' && !empty($_COOKIE['ufolep_remember'])) {
+        require_once __DIR__ . '/classes/RememberMe.php';
+        RememberMe::restore_session();
+    }
 }

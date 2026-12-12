@@ -72,6 +72,15 @@ class UserManager extends Generic
         $bindings[] = array('type' => 'i', 'value' => $user_id);
         $this->sql_manager->execute($sql, $bindings);
         $this->activity->add("Mot de passe modifie");
+        // #544 : les autres appareils mémorisés sont oubliés ; celui-ci garde
+        // un nouveau jeton s'il en avait un
+        require_once __DIR__ . '/RememberMe.php';
+        $remember = new RememberMe();
+        $had_token = RememberMe::has_cookie();
+        $remember->forget_all((int)$user_id);
+        if ($had_token) {
+            $remember->issue((int)$user_id);
+        }
     }
 
     /**
@@ -589,6 +598,13 @@ class UserManager extends Generic
     public function logout(): void
     {
         @session_start();
+        // #544 : la déconnexion oublie aussi cet appareil
+        require_once __DIR__ . '/RememberMe.php';
+        try {
+            (new RememberMe())->forget();
+        } catch (Exception $e) {
+            error_log('RememberMe : ' . $e->getMessage());
+        }
         @session_destroy();
         // Accueil du site, préfixe compris derrière un reverse proxy (bootstrap.php).
         $home = function_exists('ufolep_url') ? ufolep_url('/') : '/';
@@ -647,7 +663,17 @@ class UserManager extends Generic
             ));
             return;
         }
+        @session_start();
+        // nouvel identifiant de session à la connexion (fixation de session)
+        @session_regenerate_id(true);
         $this->setSessionRoles((int)$data['id_user'], $data['login'], !empty($data['is_admin']), $data['id_equipe']);
+        // #544 : « Se souvenir de moi » ; décochée, l'appareil est oublié
+        require_once __DIR__ . '/RememberMe.php';
+        if (!empty(filter_input(INPUT_POST, 'remember'))) {
+            (new RememberMe())->issue((int)$data['id_user']);
+        } elseif (RememberMe::has_cookie()) {
+            (new RememberMe())->forget();
+        }
         if (!empty($redirect)) {
             header('Location: ' . urldecode($redirect));
             exit(0);
@@ -693,6 +719,9 @@ class UserManager extends Generic
         $bindings[] = array('type' => 's', 'value' => $login);
         $this->sql_manager->execute($sql, $bindings);
         $this->activity->add("Mot de passe modifie", $id);
+        // #544 : mot de passe réinitialisé, plus aucun appareil mémorisé
+        require_once __DIR__ . '/RememberMe.php';
+        (new RememberMe())->forget_all((int)$id);
         $this->email->sendMailNewUser($email, $login, $password);
     }
 
@@ -913,6 +942,29 @@ class UserManager extends Generic
         (new Club())->assertManagesTeam($id_equipe);
         $this->delete_user_team($user_id, $id_equipe);
         $this->addActivity("Compte " . $this->getUserLogin($user_id) . " détaché de l'équipe " . $this->team->getTeamName($id_equipe), $id_equipe);
+    }
+
+    /**
+     * Rouvre la session d'un compte reconnu par son jeton « Se souvenir de
+     * moi » (#544), avec les mêmes rôles qu'à la connexion. Pas d'entrée REST :
+     * seul RememberMe::restore_session() l'appelle.
+     * @throws Exception
+     */
+    public function open_remembered_session(int $user_id): bool
+    {
+        $rows = $this->sql_manager->execute(
+            "SELECT ut.team_id AS id_equipe, ca.login, ca.id AS id_user, ca.is_admin
+             FROM comptes_acces ca
+             LEFT JOIN users_teams ut ON ca.id = ut.user_id
+             WHERE ca.id = ?
+             LIMIT 1",
+            array(array('type' => 'i', 'value' => $user_id)));
+        if (count($rows) === 0) {
+            return false;
+        }
+        @session_start();
+        $this->setSessionRoles((int)$rows[0]['id_user'], $rows[0]['login'], !empty($rows[0]['is_admin']), $rows[0]['id_equipe']);
+        return true;
     }
 
     /**

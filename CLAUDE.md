@@ -512,6 +512,24 @@ cookie est déjà parti. `SessionCookieTest` fait échouer la suite sinon.
 > le `GROUP_CONCAT(... SEPARATOR '<br/>')` porte du HTML **voulu** — l'échapper
 > en bloc afficherait « &lt;br/&gt; » dans le mail.
 
+### « Se souvenir de moi » (issue #544)
+
+- La session PHP reste courte : cookie effacé à la fermeture du navigateur ;
+  en prod OVH, `session.gc_maxlifetime` = 1440 s, fichiers dans `/tmp` purgés
+  par l'hébergeur. La case de la page de connexion (`remember`) pose en plus
+  `ufolep_remember` (30 jours, HttpOnly, SameSite=Lax, Secure en HTTPS, même
+  chemin que la session) = « sélecteur:secret ».
+- `remember_tokens` (migration 036) ne garde que le SHA-256 du secret.
+  `bootstrap.php` appelle `RememberMe::restore_session()` si le cookie est là :
+  session absente → `UserManager::open_remembered_session()` repose les rôles.
+- Le secret n'est **pas** renouvelé à chaque usage (requêtes parallèles du
+  front au retour sur le site) ; l'échéance glisse à 30 jours après le dernier
+  retour. Un mauvais secret efface le cookie, sans toucher aux autres jetons.
+- Oubli : déconnexion (appareil courant), case décochée à la connexion,
+  changement de mot de passe (tous les appareils, nouveau jeton pour l'appareil
+  courant s'il en avait un), réinitialisation (tous), suppression du compte
+  (clé étrangère). La connexion régénère aussi l'identifiant de session.
+
 ### Autorisation des endpoints REST — refus par défaut (issues #268, #270)
 
 `rest/action.php` dispatche **n'importe quelle méthode publique** des classes
