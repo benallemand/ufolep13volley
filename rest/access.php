@@ -81,6 +81,8 @@ return array(
         'get' => 'admin',
         'getClubList' => 'public',
         'getMyClubTeams' => 'user',
+        // #542 : responsable pressenti choisi parmi les joueurs du club
+        'getMyClubPlayers' => 'user',
         'getMyClubs' => 'user',
     ),
     'commission' => array(

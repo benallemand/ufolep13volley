@@ -39,10 +39,14 @@ async function fillNewTeam(page) {
     await page.selectOption('#id_competition', String(setupData.id_competition));
     await page.check('input[type="radio"][value="new"]');
     await page.fill('#new_team_name', 'E2E Reg Team 542');
-    await page.fill('input[placeholder="Nom"]', 'Durand');
-    await page.fill('input[placeholder="Prénom"]', 'Lea');
-    await page.fill('input[placeholder="Email"]', 'e2e_reg_542@ufolep.test');
-    await page.fill('input[placeholder="Téléphone"]', '0600000000');
+    // responsable pressenti choisi parmi les joueurs du club
+    const search = page.getByTestId('leader-search');
+    await search.locator('input').fill('regleader');
+    await search.getByText('Marie REGLEADER').click();
+    await expect(page.locator('input[placeholder="Nom"]')).toHaveValue('REGLEADER');
+    await expect(page.locator('input[placeholder="Prénom"]')).toHaveValue('Marie');
+    await expect(page.locator('input[placeholder="Email"]')).toHaveValue('e2e_reg_marie@ufolep.test');
+    await expect(page.locator('input[placeholder="Téléphone"]')).toHaveValue('0611111111');
 }
 
 test.describe.configure({ mode: 'serial' });

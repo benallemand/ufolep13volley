@@ -280,6 +280,32 @@ class Club extends Generic
      * UserManager::getMyManageableTeams().
      * @throws Exception
      */
+    /**
+     * Joueurs du club courant du responsable, pour choisir le responsable
+     * pressenti d'une équipe à l'inscription (#542). Les responsables
+     * d'équipe d'abord : c'est le profil le plus probable.
+     * @throws Exception
+     */
+    public function getMyClubPlayers(): array
+    {
+        $id_club = $this->getMyClubId();
+        return $this->sql_manager->execute(
+            "SELECT j.id,
+                    j.nom,
+                    j.prenom,
+                    j.email,
+                    j.telephone,
+                    EXISTS(SELECT 1
+                             FROM joueur_equipe je
+                            WHERE je.id_joueur = j.id
+                              AND je.is_leader + 0 > 0) AS is_leader
+             FROM joueurs j
+             WHERE j.id_club = ?
+               AND NULLIF(TRIM(j.nom), '') IS NOT NULL
+             ORDER BY is_leader DESC, j.nom, j.prenom",
+            array(array('type' => 'i', 'value' => $id_club)));
+    }
+
     public function getMyClubTeams(): array
     {
         $id_club = $this->getMyClubId();

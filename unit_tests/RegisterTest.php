@@ -241,6 +241,30 @@ class RegisterTest extends UfolepTestCase
         }
     }
 
+    public function test_club_leader_lists_the_players_of_his_club_leaders_first()
+    {
+        require_once __DIR__ . '/../classes/Club.php';
+        $this->sql->execute("INSERT INTO joueurs SET nom = 'RTLEADER', prenom = 'Zoe', id_club = $this->id_club_1");
+        $leader = (int)$this->sql->execute("INSERT INTO joueurs SET nom = 'RTLEADER', prenom = 'Yann', id_club = $this->id_club_1");
+        $this->sql->execute("INSERT INTO joueurs SET nom = 'RTLEADER', prenom = 'Autre club', id_club = $this->id_club_2");
+        $team = $this->insert_team('RT Team Joueurs', $this->id_club_1);
+        $this->sql->execute("INSERT INTO joueur_equipe SET id_joueur = $leader, id_equipe = $team, is_leader = 1");
+
+        $this->connect_as_club_leader($this->id_club_1);
+        $players = (new Club())->getMyClubPlayers();
+
+        $this->assertSame(array('Yann', 'Zoe'), array_column($players, 'prenom'),
+            "les joueurs du club, responsables d'équipe d'abord, jamais ceux d'un autre club");
+    }
+
+    public function test_simple_team_leader_cannot_list_club_players()
+    {
+        require_once __DIR__ . '/../classes/Club.php';
+        $this->connect_as_team_leader(1);
+        $this->expectExceptionCode(403);
+        (new Club())->getMyClubPlayers();
+    }
+
     // ---- Étape 2 : validation par l'admin -----------------------------------
 
     public function test_admin_validates_then_unvalidates()

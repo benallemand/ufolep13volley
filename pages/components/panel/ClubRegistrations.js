@@ -1,5 +1,5 @@
 import {onError, onSuccess} from "../../../toaster.js";
-import GymnasiumCreateModal from "../form/GymnasiumCreateModal.js";
+import GymnasiumCreateModal, {normalize} from "../form/GymnasiumCreateModal.js";
 
 /**
  * Issue #249 — Inscriptions des équipes par le responsable de club.
@@ -183,6 +183,28 @@ export default {
           </template>
 
           <p class="font-bold mt-2">Responsable pressenti de l'équipe</p>
+          <div v-if="clubPlayers.length > 0" class="relative" data-testid="leader-search">
+            <label class="input w-full">
+              <i class="fas fa-magnifying-glass opacity-50"></i>
+              <input type="search" v-model="leaderQuery" placeholder="Rechercher un joueur du club"
+                     @focus="leaderListOpen = true" @blur="closeLeaderList" autocomplete="off"/>
+            </label>
+            <ul v-if="leaderListOpen && leaderMatches.length > 0"
+                class="menu menu-sm bg-base-100 rounded-box shadow-lg w-full absolute z-20 mt-1 p-1 flex-nowrap max-h-64 overflow-y-auto">
+              <li v-for="p in leaderMatches" :key="p.id">
+                <a @mousedown.prevent="pickLeader(p)">
+                  <span>
+                    <span class="font-semibold">{{ p.prenom }} {{ p.nom }}</span>
+                    <span v-if="p.is_leader == 1" class="badge badge-sm badge-ghost ml-1">responsable d'équipe</span>
+                    <br/><span class="opacity-70">{{ p.email || 'sans email' }}<template v-if="p.telephone"> · {{ p.telephone }}</template></span>
+                  </span>
+                </a>
+              </li>
+            </ul>
+          </div>
+          <p v-if="clubPlayers.length > 0" class="text-xs opacity-60 italic">
+            Choisissez un joueur du club pour remplir les champs, ou saisissez-les.
+          </p>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <input type="text" v-model="form.leader_name" class="input w-full" placeholder="Nom" required/>
             <input type="text" v-model="form.leader_first_name" class="input w-full" placeholder="Prénom" required/>
@@ -267,9 +289,22 @@ export default {
             // créneau (1 ou 2) pour lequel on ajoute un gymnase, null sinon
             gymnasiumSlot: null,
             timeslotError: '',
+            clubPlayers: [],
+            leaderQuery: '',
+            leaderListOpen: false,
         };
     },
     computed: {
+        // joueurs du club dont le nom, le prénom ou l'email contient tous les mots cherchés
+        leaderMatches() {
+            const words = normalize(this.leaderQuery).split(' ').filter((w) => w);
+            return this.clubPlayers
+                .filter((p) => {
+                    const label = normalize(`${p.prenom} ${p.nom} ${p.email || ''}`);
+                    return words.every((w) => label.includes(w));
+                })
+                .slice(0, 20);
+        },
         openCompetitions() {
             const now = new Date();
             return this.competitions.filter((c) => {
@@ -305,6 +340,9 @@ export default {
                 .catch(() => {});
             axios.get('/rest/action.php/court/getGymnasiums')
                 .then((r) => this.gymnasiums = r.data)
+                .catch(() => {});
+            axios.get('/rest/action.php/club/getMyClubPlayers')
+                .then((r) => this.clubPlayers = r.data)
                 .catch(() => {});
             axios.get('/rest/action.php/configuration/getRegisterSettings')
                 .then((r) => this.seedingTournamentWeek = r.data.seeding_tournament_week || '')
@@ -372,6 +410,17 @@ export default {
             this.timeslotError = '';
             this.form = emptyForm();
             this.mode = 'renew';
+        },
+        pickLeader(player) {
+            this.form.leader_name = player.nom || '';
+            this.form.leader_first_name = player.prenom || '';
+            this.form.leader_email = player.email || '';
+            this.form.leader_phone = player.telephone || '';
+            this.leaderQuery = '';
+            this.leaderListOpen = false;
+        },
+        closeLeaderList() {
+            this.leaderListOpen = false;
         },
         slotValues(n) {
             return [this.form['id_court_' + n], this.form['day_court_' + n], this.form['hour_court_' + n]];
