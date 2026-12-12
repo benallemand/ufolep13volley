@@ -162,7 +162,8 @@ export default {
           <p class="text-xs opacity-60 italic">
             Saisissez un nom pour votre équipe, que ce soit le même que l'an dernier ou pas.
             Le nombre d'équipes est limité par les terrains fournis par votre club
-            (1 terrain par semaine = 2 équipes maximum).
+            (1 terrain par semaine = 2 équipes maximum). Championnats et coupes ne se
+            chevauchent pas : leurs équipes se comptent séparément.
           </p>
 
           <label v-if="isCupChoiceVisible" class="flex select-none items-center px-1 py-2 cursor-pointer justify-start gap-2">
