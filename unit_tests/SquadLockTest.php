@@ -99,20 +99,22 @@ class SquadLockTest extends UfolepTestCase
      * @param int $id_team équipe recevante du match créé
      * @param int $signe   1 pour signer la fiche du camp recevant
      */
-    private function creerMatch(int $id_team, int $signe, string $code_competition = 'kh'): void
+    private function creerMatch(int $id_team, int $signe, string $code_competition = 'kh',
+                                string $match_status = 'CONFIRMED'): void
     {
         $this->sql->execute(
             // `division` est NOT NULL sans defaut, comme code_competition et les
             // deux equipes : les omettre fait echouer l'INSERT.
             "INSERT INTO matches (code_match, code_competition, division, id_equipe_dom,
-                                  id_equipe_ext, date_reception, is_sign_team_dom)
-             VALUES (?, ?, '1', ?, ?, '2026-01-20', ?)",
+                                  id_equipe_ext, date_reception, is_sign_team_dom, match_status)
+             VALUES (?, ?, '1', ?, ?, '2026-01-20', ?, ?)",
             [
                 ['type' => 's', 'value' => $this->code_match],
                 ['type' => 's', 'value' => $code_competition],
                 ['type' => 'i', 'value' => $id_team],
                 ['type' => 'i', 'value' => $this->id_team_championnat],
                 ['type' => 'i', 'value' => $signe],
+                ['type' => 's', 'value' => $match_status],
             ]
         );
     }
@@ -138,6 +140,19 @@ class SquadLockTest extends UfolepTestCase
         $this->expectException(Exception::class);
         $this->expectExceptionCode(403);
         $this->players->addPlayerToTeam($this->id_player, $this->id_team_kh);
+    }
+
+    /**
+     * Une équipe KH garde son `id_equipe` d'une saison à l'autre : les matchs
+     * archivés de la saison passée ne figent plus son effectif.
+     */
+    public function test_un_match_archive_de_la_saison_passee_ne_fige_plus(): void
+    {
+        $this->creerMatch($this->id_team_kh, 1, 'kh', 'ARCHIVED');
+        $this->connect_as_team_leader($this->id_team_kh);
+
+        self::assertNull($this->team->getSquadLock($this->id_team_kh));
+        self::assertTrue($this->players->addPlayerToTeam($this->id_player, $this->id_team_kh));
     }
 
     /**
