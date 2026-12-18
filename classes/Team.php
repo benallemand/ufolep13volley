@@ -536,6 +536,10 @@ class Team extends Generic
      * la signature de la feuille de match, bien plus tardive dans le
      * workflow (présents -> fiche équipe -> score -> feuille).
      *
+     * Seule la saison en cours compte : une équipe KH garde son `id_equipe`
+     * d'une saison à l'autre, et les matchs de la saison passée, archivés
+     * (`match_status = 'ARCHIVED'`), ne la verrouillent plus.
+     *
      * @return array|null null si l'effectif reste ouvert ; sinon le match qui
      *                    a déclenché le verrou (le plus ancien signé).
      */
@@ -554,6 +558,7 @@ class Team extends Generic
                  AND e.code_competition = ?
                 JOIN competitions c ON c.code_competition = m.code_competition
                 WHERE m.code_competition IN ($placeholders)
+                  AND m.match_status != 'ARCHIVED'
                   AND (
                         (m.id_equipe_dom = e.id_equipe AND m.is_sign_team_dom = 1)
                      OR (m.id_equipe_ext = e.id_equipe AND m.is_sign_team_ext = 1)
