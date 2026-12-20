@@ -4,6 +4,10 @@
 // point d'entree (issue #292).
 require_once __DIR__ . '/bootstrap.php';
 require_once __DIR__ . '/classes/UserManager.php';
+// lecture seule : appelé par la barre de navigation de chaque page, en
+// parallèle des autres appels, il ne doit pas les bloquer (ReadOnlySession)
+require_once __DIR__ . '/classes/ReadOnlySession.php';
+ReadOnlySession::start();
 if (!UserManager::is_connected()) {
     echo json_encode(['error' => 'Utilisateur non connecté']);
     exit;

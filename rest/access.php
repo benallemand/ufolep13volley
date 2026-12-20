@@ -153,6 +153,7 @@ return array(
         'saveMatch' => 'admin',
         'unconfirmMatch' => 'admin',
         'getLastResults' => 'public',
+        'getLastResultsSummary' => 'public',
         'getMatches' => 'public',
         'getMatchesOfTheDay' => 'public',
         'getToScheduleMatches' => 'public',

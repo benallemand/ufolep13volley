@@ -20,9 +20,33 @@ export default {
     props: {
         /** Événements normalisés par `calendarData.adaptCalendarEvents()`. */
         events: {type: Array, default: () => []},
+        loading: {type: Boolean, default: false},
+        failed: {type: Boolean, default: false},
     },
+    emits: ['retry'],
     template: `
-      <section v-if="events.length" class="card bg-base-100 border border-primary/30" data-testid="home-now">
+      <section v-if="loading" class="card bg-base-100 border border-primary/30" data-testid="home-now-loading"
+               aria-busy="true" aria-label="Chargement de l'agenda">
+        <div class="card-body p-5 gap-4 md:flex-row md:items-start">
+          <div class="flex-1">
+            <p class="text-xs font-semibold uppercase tracking-wide text-primary mb-2">En ce moment</p>
+            <div class="skeleton h-6 w-56"></div>
+          </div>
+          <div class="md:w-80 flex flex-col gap-2">
+            <div class="skeleton h-3 w-16 mb-1"></div>
+            <div class="skeleton h-4 w-full"></div>
+            <div class="skeleton h-4 w-11/12"></div>
+            <div class="skeleton h-4 w-4/5"></div>
+            <div class="skeleton h-4 w-3/4"></div>
+          </div>
+        </div>
+      </section>
+      <div v-else-if="failed" role="alert" class="alert alert-soft text-sm" data-testid="home-now-failed">
+        <i class="fas fa-circle-exclamation"/>
+        <span>Impossible de charger l'agenda de la commission.</span>
+        <button type="button" class="btn btn-sm btn-ghost text-primary" @click="$emit('retry')">Réessayer</button>
+      </div>
+      <section v-else-if="events.length" class="card bg-base-100 border border-primary/30" data-testid="home-now">
         <div class="card-body p-5 gap-4 md:flex-row md:items-start">
           <div class="flex-1 min-w-0">
             <p class="text-xs font-semibold uppercase tracking-wide text-primary mb-1">En ce moment</p>

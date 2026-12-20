@@ -1220,6 +1220,29 @@ class MatchMgr extends Generic
     }
 
     /**
+     * Derniers résultats, version courte pour la page d'accueil : les seules
+     * colonnes affichées, et quelques lignes. `getLastResults` renvoie toute la
+     * vue des matchs des dix derniers jours (~100 Ko) pour la page complète.
+     *
+     * @throws Exception
+     */
+    public function getLastResultsSummary(): array
+    {
+        $sql = "SELECT m.id_match, m.code_match, m.code_competition, m.libelle_competition, m.division,
+                       m.equipe_dom, m.equipe_ext, m.score_equipe_dom, m.score_equipe_ext,
+                       m.date_reception, m.heure_reception
+                FROM matchs_view m
+                WHERE (m.score_equipe_dom != 0 OR m.score_equipe_ext != 0)
+                  AND m.match_status = 'CONFIRMED'
+                  AND m.date_reception IS NOT NULL
+                  AND STR_TO_DATE(m.date_reception, '%d/%m/%Y') <= CURDATE()
+                  AND STR_TO_DATE(m.date_reception, '%d/%m/%Y') >= DATE_ADD(CURDATE(), INTERVAL -10 DAY)
+                ORDER BY STR_TO_DATE(m.date_reception, '%d/%m/%Y') DESC, m.heure_reception DESC, m.id_match DESC
+                LIMIT 6";
+        return $this->sql_manager->execute($sql);
+    }
+
+    /**
      * @throws Exception
      */
     public function getWeekMatches(): array|int|string|null
