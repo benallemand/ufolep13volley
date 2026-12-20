@@ -2,107 +2,62 @@
 const { test, expect } = require('@playwright/test');
 
 /**
- * E2E — Dropdown Coupes réorganisée en 4 sous-menus collapsibles (issue #218)
+ * E2E — Menu Coupes (issue #218, revu avec la refonte du menu)
  *
- * Scénario :
- *  1. Ouvrir la page d'accueil
- *  2. Cliquer sur le bouton "Coupes" dans la navbar
- *  3. Vérifier la présence des 4 sous-menus (Tirages, Poules, Qualifiés, Phases finales)
- *  4. Vérifier que les sous-menus sont fermés par défaut
- *  5. Ouvrir chaque sous-menu et vérifier son contenu
- *  6. Vérifier que les poules sont affichées en grille de numéros compacts
+ * Les quatre sous-menus repliables de #218 sont devenus un panneau à une
+ * colonne par coupe : Tirage, Qualifiés, Phases finales, puis les poules en
+ * grille de numéros compacts. Les deux coupes sont toujours listées, même
+ * avant la création des poules.
  */
 
-test.describe('Issue #218 — Dropdown Coupes en 4 sous-menus collapsibles', () => {
-    test('les 4 sous-menus sont présents et fermés par défaut', async ({ page }) => {
-        await page.goto('/');
+async function openCoupes(page) {
+    await page.goto('/');
+    const coupes = page.getByTestId('nav-coupes');
+    await coupes.locator('[role="button"]').click();
+    return coupes.locator('.dropdown-content');
+}
 
-        const coupesBtn = page.locator('.navbar .dropdown').filter({ hasText: 'Coupes' }).first();
-        await coupesBtn.locator('[role="button"]').click();
+test.describe('Issue #218 — Menu Coupes', () => {
+    test('une colonne par coupe, avec tirage, qualifiés et phases finales', async ({ page }) => {
+        const panel = await openCoupes(page);
 
-        const dropdown = coupesBtn.locator('.dropdown-content');
+        const isoardi = panel.locator('[data-cup="c"]');
+        const kh = panel.locator('[data-cup="kh"]');
+        await expect(isoardi).toBeVisible();
+        await expect(kh).toBeVisible();
 
-        // Les 4 summary doivent être visibles
-        await expect(dropdown.locator('summary', { hasText: 'Tirages' })).toBeVisible();
-        await expect(dropdown.locator('summary', { hasText: 'Poules' })).toBeVisible();
-        await expect(dropdown.locator('summary', { hasText: 'Qualifiés' })).toBeVisible();
-        await expect(dropdown.locator('summary', { hasText: 'Phases finales' })).toBeVisible();
+        await expect(isoardi.getByRole('link', { name: 'Tirage' })).toHaveAttribute('href', /#\/cup-draw\/m$/);
+        await expect(kh.getByRole('link', { name: 'Tirage' })).toHaveAttribute('href', /#\/cup-draw-kh$/);
+        await expect(isoardi.getByRole('link', { name: 'Qualifiés' })).toHaveAttribute('href', /#\/rank_for_cup\/c$/);
+        await expect(kh.getByRole('link', { name: 'Phases finales' })).toHaveAttribute('href', /#\/finals\/kf$/);
 
-        // Les <details> ne doivent pas avoir l'attribut open par défaut
-        const details = dropdown.locator('details');
-        const count = await details.count();
-        for (let i = 0; i < count; i++) {
-            await expect(details.nth(i)).not.toHaveAttribute('open');
-        }
-
-        await page.screenshot({
-            path: 'test-results/issue-218/dropdown_collapsed.png',
-            fullPage: false,
-        });
-    });
-
-    test('le sous-menu Tirages contient les liens vers les deux coupes', async ({ page }) => {
-        await page.goto('/');
-
-        const coupesBtn = page.locator('.navbar .dropdown').filter({ hasText: 'Coupes' }).first();
-        await coupesBtn.locator('[role="button"]').click();
-
-        const dropdown = coupesBtn.locator('.dropdown-content');
-        const tiragesDetails = dropdown.locator('details').filter({
-            has: page.locator('summary', { hasText: 'Tirages' }),
-        });
-        await tiragesDetails.locator('summary').click();
-
-        await expect(tiragesDetails.locator('a', { hasText: 'Coupe Isoardi' })).toBeVisible();
-        await expect(tiragesDetails.locator('a', { hasText: 'Coupe Khoury Hanna' })).toBeVisible();
-
-        await page.screenshot({
-            path: 'test-results/issue-218/submenu_tirages.png',
-            fullPage: false,
-        });
+        await page.screenshot({ path: 'test-results/issue-218/menu_coupes.png', fullPage: false });
     });
 
     /**
-     * Le sous-menu Poules ne se remplit que si les coupes ont des divisions.
-     * C'est le cas de la base de développement, ce ne l'est pas du jeu fictif
-     * de la CI, qui ne peuple que les trois championnats (issue #316). On
-     * interroge donc l'endpoint dont la barre de navigation se sert, et on
-     * saute sur une réponse sans poule de coupe — pas sur un « si CI ».
+     * Les poules ne s'affichent que si les coupes ont des divisions. C'est le
+     * cas de la base de développement, pas du jeu fictif de la CI, qui ne
+     * peuple que les trois championnats (issue #316) : on saute alors.
      */
-    test('le sous-menu Poules affiche des numéros compacts en grille', async ({ page, request }) => {
+    test('les poules sont des numéros compacts en grille', async ({ page, request }) => {
         const res = await request.get('/rest/action.php/rank/getDivisions');
         const divisions = res.ok() ? await res.json().catch(() => []) : [];
         const cupDivisions = (Array.isArray(divisions) ? divisions : [])
-            .filter((d) => ['c', 'kh', 'l'].includes(d.code_competition));
+            .filter((d) => ['c', 'kh'].includes(d.code_competition));
         test.skip(
             cupDivisions.length === 0,
             "Aucune poule dans les coupes : le jeu de données ne peuple que les "
             + 'championnats (voir #316).'
         );
 
-        await page.goto('/');
+        const panel = await openCoupes(page);
+        const grid = panel.getByTestId('nav-cup-pools').first();
+        await expect(grid).toBeVisible();
 
-        const coupesBtn = page.locator('.navbar .dropdown').filter({ hasText: 'Coupes' }).first();
-        await coupesBtn.locator('[role="button"]').click();
-
-        const dropdown = coupesBtn.locator('.dropdown-content');
-        await dropdown.locator('summary', { hasText: 'Poules' }).click();
-
-        // La grille doit contenir des boutons avec des numéros courts (pas de texte long)
-        const grid = dropdown.locator('.flex.flex-wrap');
-        await expect(grid.first()).toBeVisible();
-
-        const buttons = grid.first().locator('.btn-xs');
-        const btnCount = await buttons.count();
-        expect(btnCount).toBeGreaterThan(0);
-
-        // Vérifier que le texte est court (numéro seul, pas "Coupe Isoardi — poule 1")
+        const buttons = grid.locator('.btn-xs');
+        expect(await buttons.count()).toBeGreaterThan(0);
+        // un numéro seul, pas « Coupe Isoardi — poule 1 »
         const firstBtnText = await buttons.first().textContent();
         expect(firstBtnText?.trim().length).toBeLessThan(5);
-
-        await page.screenshot({
-            path: 'test-results/issue-218/submenu_poules_grid.png',
-            fullPage: false,
-        });
     });
 });

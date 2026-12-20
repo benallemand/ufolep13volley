@@ -1,16 +1,13 @@
-import {url} from '../../../utils/basePath.js';
+import {defineAsyncComponent} from 'vue';
 
 export default {
+    components: {
+        'account-menu': defineAsyncComponent(() => import('./AccountMenu.js')),
+        'acting-as-banner': defineAsyncComponent(() => import('./ActingAsBanner.js')),
+    },
     template: `
       <div class="bg-base-100 border-b border-base-content/10">
-        <div v-if="isActingAs" class="bg-warning/15 border-b border-warning/40">
-          <div class="max-w-6xl mx-auto px-4 py-2 flex flex-wrap items-center gap-2 text-sm">
-            <span><i class="fas fa-user-secret mr-2"></i>Vous gérez l'équipe en tant que <strong>{{ user?.login }}</strong></span>
-            <button class="btn btn-sm btn-ghost" @click="switchBackToClub">
-              <i class="fas fa-arrow-left mr-1"></i>Revenir au compte club
-            </button>
-          </div>
-        </div>
+        <acting-as-banner v-if="isActingAs && user" :user="user"/>
         <div class="navbar max-w-6xl mx-auto px-4 gap-1 flex-wrap">
           <a :href="$url('/')" class="mr-2 shrink-0" aria-label="UFOLEP 13 Volley-ball, retour au site">
             <img alt="UFOLEP 13 Volley-ball" src="../images/logo-2026.png" class="h-16 w-auto">
@@ -165,13 +162,8 @@ export default {
               </ul>
             </div>
 
-            <div class="flex flex-col xl:flex-row gap-1 xl:ml-auto">
-              <router-link to="/preferences" class="btn btn-ghost">
-                <span><i class="mr-2 fas fa-gear"></i>Préférences</span>
-              </router-link>
-              <a :href="$url('/rest/action.php/usermanager/logout')" class="btn btn-ghost">
-                <span><i class="mr-2 fas fa-right-from-bracket"/>Déconnexion</span>
-              </a>
+            <div class="flex items-center gap-1 max-xl:order-first max-xl:border-b max-xl:border-base-content/10 max-xl:pb-2 xl:ml-auto">
+              <account-menu v-if="user" :user="user" :unread-count="unreadCount"/>
             </div>
           </div>
         </div>
@@ -289,21 +281,6 @@ export default {
                 .catch((error) => {
                     console.error('Erreur lors du changement de club:', error);
                     alert(error.response?.data?.message || 'Erreur lors du changement de club');
-                });
-        },
-        switchBackToClub() {
-            axios
-                .post(`/rest/action.php/usermanager/switch_back_to_admin`)
-                .then((response) => {
-                    if (response.data.success) {
-                        window.location.href = url('/pages/my_page.html');
-                    } else {
-                        alert('Erreur: ' + response.data.message);
-                    }
-                })
-                .catch((error) => {
-                    console.error('Erreur lors du retour au compte club:', error);
-                    alert('Erreur de communication avec le serveur');
                 });
         },
     },

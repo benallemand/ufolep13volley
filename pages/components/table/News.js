@@ -6,14 +6,18 @@
  * lisible sur smartphone. Endpoint inchangé : news/getLastNews.
  */
 export default {
+    props: {
+        /** Nombre de nouvelles affichées d'emblée (0 : toutes). */
+        limit: {type: Number, default: 0},
+    },
     template: `
       <section class="w-full">
         <h2 class="text-xl font-semibold text-primary mb-3">Dernières nouvelles</h2>
         <div class="flex flex-col gap-2">
-          <div v-for="item in items" :key="item.id"
+          <div v-for="item in visibleItems" :key="item.id"
                class="card bg-base-100 border border-base-300">
             <button type="button"
-                    class="flex items-center justify-between gap-2 w-full text-left p-4 min-h-[44px]"
+                    class="flex items-center justify-between gap-2 w-full text-left px-4 py-3 min-h-[44px]"
                     :aria-expanded="isOpen(item.id)"
                     @click="toggle(item.id)">
               <span class="flex flex-col">
@@ -32,6 +36,10 @@ export default {
               </a>
             </div>
           </div>
+          <button v-if="hiddenCount > 0" type="button" class="btn btn-ghost btn-sm self-start text-primary"
+                  data-testid="news-more" @click="showAll = true">
+            Voir les {{ hiddenCount }} autres<i class="fas fa-chevron-down text-xs ml-1"></i>
+          </button>
           <p v-if="items.length === 0" class="text-center opacity-60 text-sm py-4">
             Aucune nouvelle pour le moment.
           </p>
@@ -42,8 +50,17 @@ export default {
         return {
             items: [],
             openIds: [],
+            showAll: false,
             fetchUrl: "/rest/action.php/news/getLastNews"
         };
+    },
+    computed: {
+        visibleItems() {
+            return this.limit && !this.showAll ? this.items.slice(0, this.limit) : this.items;
+        },
+        hiddenCount() {
+            return this.items.length - this.visibleItems.length;
+        },
     },
     methods: {
         isOpen(id) {
