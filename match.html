@@ -133,6 +133,15 @@
         </div>
     </details>
 
+    <details v-if="isAdmin && journal" class="mt-6 rounded-box border border-base-300 p-3" data-testid="match-journal-section">
+        <summary class="font-semibold cursor-pointer">
+            <i class="fas fa-clock-rotate-left mr-1" aria-hidden="true"></i>Journal du match
+            <span class="badge badge-warning badge-sm ml-1"><i class="fas fa-lock mr-1" aria-hidden="true"></i>Commission</span>
+            <span class="text-sm font-normal opacity-70 ml-1">{{ journal.events.length }} action{{ journal.events.length > 1 ? 's' : '' }}</span>
+        </summary>
+        <match-journal class="mt-3" :journal="journal"></match-journal>
+    </details>
+
     <dialog id="dateModificationModal" class="modal">
         <div class="modal-box w-11/12 max-w-3xl">
             <form method="dialog">

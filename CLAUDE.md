@@ -1640,6 +1640,15 @@ Un sondage ne se relit que par l'équipe sondeuse : `Survey::getSql()` passe par
   couverts. Si elle ne répond pas, la saisie manuelle reste possible. Les E2E
   simulent ses réponses (`page.route`).
 
+### Journal du match (issue #555)
+
+Sur la page du match, la commission (admin seulement, `matchmgr/get_match_journal`)
+voit chaque action enregistrée dans `activity` qui cite le code du match : heure,
+équipe, compte, admin « en tant que ». `activity` n'a pas d'`id_match` : **toute
+nouvelle journalisation d'une action sur un match doit citer `code_match`** dans
+son texte. `MatchMgr::save()` décrit ce qui a changé (score set par set, date,
+réception inversée, arbitrage…) via `describe_match_changes`.
+
 ### Terrains vs Equipes : un calcul par calendrier (issue #546)
 
 L'alerte « Inscriptions - Terrains vs Equipes » (`sql/indicator-teams-vs-courts.sql`)

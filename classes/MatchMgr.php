@@ -791,18 +791,193 @@ class MatchMgr extends Generic
             }
         }
         $sql = trim($sql, ',');
+        $before = null;
         if (!empty($inputs['id_match'])) {
             $sql .= " WHERE id_match = ?";
             $bindings[] = array('type' => 'i', 'value' => $inputs['id_match']);
+            $before = $this->match_snapshot($inputs['id_match']);
         }
         $this->sql_manager->execute($sql, $bindings);
         if (empty($inputs['id_match'])) {
             return;
         }
-        $code_match = $inputs['code_match'];
+        $after = $this->match_snapshot($inputs['id_match']);
         // l'équipe du compte qui joue le match ; aucune pour la commission
-        $this->addActivity("Le match $code_match a ete modifie",
+        $this->addActivity(self::describe_match_changes($before ?? $after, $after),
             $this->getUserTeamIdForMatch($this->get_match($inputs['id_match'])));
+    }
+
+    /**
+     * Champs d'un match que l'historique compare avant et après une
+     * modification (journal du match, #555). Les BIT sont lus en entiers.
+     * @throws Exception
+     */
+    private function match_snapshot($id_match): array
+    {
+        $rows = $this->sql_manager->execute(
+            "SELECT m.code_match, m.id_equipe_dom, m.id_equipe_ext, m.id_gymnasium,
+                    DATE_FORMAT(m.date_reception, '%d/%m/%Y') AS date_reception,
+                    m.set_1_dom, m.set_1_ext, m.set_2_dom, m.set_2_ext, m.set_3_dom, m.set_3_ext,
+                    m.set_4_dom, m.set_4_ext, m.set_5_dom, m.set_5_ext,
+                    m.certif, m.referee, m.note,
+                    m.is_sign_team_dom + 0 AS is_sign_team_dom, m.is_sign_team_ext + 0 AS is_sign_team_ext,
+                    m.is_sign_match_dom + 0 AS is_sign_match_dom, m.is_sign_match_ext + 0 AS is_sign_match_ext
+             FROM matches m
+             WHERE m.id_match = ?",
+            array(array('type' => 'i', 'value' => (int)$id_match)));
+        return $rows[0] ?? array();
+    }
+
+    /**
+     * Score lisible : « 3-1 (25-20, 22-25, 25-18, 25-21) », sets non joués
+     * omis ; un set est gagné à 25 (15 au 5e) avec deux points d'écart, comme
+     * dans matchs_view.
+     */
+    public static function score_label(array $match): string
+    {
+        $sets = array();
+        $won = array('dom' => 0, 'ext' => 0);
+        for ($s = 1; $s <= 5; $s++) {
+            $dom = (int)($match["set_{$s}_dom"] ?? 0);
+            $ext = (int)($match["set_{$s}_ext"] ?? 0);
+            if ($dom === 0 && $ext === 0) {
+                continue;
+            }
+            $target = $s === 5 ? 15 : 25;
+            if ($dom >= $target && $dom >= $ext + 2) {
+                $won['dom']++;
+            } elseif ($ext >= $target && $ext >= $dom + 2) {
+                $won['ext']++;
+            }
+            $sets[] = "$dom-$ext";
+        }
+        if (empty($sets)) {
+            return 'aucun set';
+        }
+        return $won['dom'] . '-' . $won['ext'] . ' (' . implode(', ', $sets) . ')';
+    }
+
+    /**
+     * Ce qu'une modification a changé, pour le journal du match (#555) :
+     * « Match CODE modifié : score 3-1 (25-20, …), arbitrage … ». Le code du
+     * match reste dans le texte : c'est par lui que le journal retrouve
+     * l'action.
+     */
+    public static function describe_match_changes(array $before, array $after): string
+    {
+        $code_match = $after['code_match'] ?? ($before['code_match'] ?? '');
+        $changed = static fn(string $key) => (string)($before[$key] ?? '') !== (string)($after[$key] ?? '');
+        $changes = array();
+        $sets_changed = false;
+        for ($s = 1; $s <= 5; $s++) {
+            $sets_changed = $sets_changed || $changed("set_{$s}_dom") || $changed("set_{$s}_ext");
+        }
+        if ($sets_changed) {
+            $score = self::score_label($after);
+            $changes[] = $score === 'aucun set' ? 'score effacé' : "score $score";
+        }
+        if ($changed('date_reception')) {
+            $changes[] = 'date ' . ($before['date_reception'] ?? '?') . ' → ' . ($after['date_reception'] ?? '?');
+        }
+        if ($changed('id_equipe_dom') || $changed('id_equipe_ext')) {
+            $swapped = (string)($before['id_equipe_dom'] ?? '') === (string)($after['id_equipe_ext'] ?? '')
+                && (string)($before['id_equipe_ext'] ?? '') === (string)($after['id_equipe_dom'] ?? '');
+            $changes[] = $swapped ? 'réception inversée' : 'équipes modifiées';
+        }
+        if ($changed('id_gymnasium')) {
+            $changes[] = 'gymnase modifié';
+        }
+        if ($changed('referee')) {
+            $referees = array('HOME' => 'domicile', 'AWAY' => 'extérieur', 'BOTH' => 'les deux équipes');
+            $changes[] = 'arbitrage : ' . ($referees[$after['referee'] ?? ''] ?? 'non précisé');
+        }
+        if ($changed('note')) {
+            $changes[] = trim((string)($after['note'] ?? '')) === '' ? 'commentaire effacé' : 'commentaire modifié';
+        }
+        if ($changed('certif')) {
+            $changes[] = (int)($after['certif'] ?? 0) === 1 ? 'certifié' : 'certification retirée';
+        }
+        $flags = array(
+            'is_sign_team_dom' => 'fiche équipes domicile', 'is_sign_team_ext' => 'fiche équipes extérieur',
+            'is_sign_match_dom' => 'feuille de match domicile', 'is_sign_match_ext' => 'feuille de match extérieur',
+        );
+        foreach ($flags as $key => $label) {
+            if ($changed($key)) {
+                $changes[] = $label . ((int)($after[$key] ?? 0) === 1 ? ' signée' : ' non signée');
+            }
+        }
+        if (empty($changes)) {
+            return "Match $code_match enregistré sans changement";
+        }
+        return mb_substr("Match $code_match modifié : " . implode(', ', $changes), 0, 400);
+    }
+
+    /**
+     * Journal du match (#555), réservé à la commission : chaque action
+     * enregistrée dans `activity` qui cite le code du match, avec l'heure,
+     * l'équipe et le compte (et l'admin qui agissait « en tant que »).
+     *
+     * @return array{code_match: string, events: array}
+     * @throws Exception
+     */
+    public function get_match_journal($id_match): array
+    {
+        if (!UserManager::isAdmin()) {
+            throw new Exception("Seule la commission peut consulter le journal du match !", 403);
+        }
+        $rows = $this->sql_manager->execute(
+            "SELECT m.code_match FROM matches m WHERE m.id_match = ?",
+            array(array('type' => 'i', 'value' => Generic::parse_id($id_match, 'identifiant de match'))));
+        if (empty($rows)) {
+            throw new Exception("Match introuvable !", 404);
+        }
+        $code_match = (string)$rows[0]['code_match'];
+        $activities = $this->sql_manager->execute(
+            "SELECT a.id, a.comment, DATE_FORMAT(a.activity_date, '%Y-%m-%d') AS day,
+                    DATE_FORMAT(a.activity_date, '%H:%i:%s') AS time,
+                    e.nom_equipe AS team, ca.login, ca_admin.login AS acting_admin
+             FROM activity a
+             LEFT JOIN equipes e ON e.id_equipe = a.id_team
+             LEFT JOIN comptes_acces ca ON ca.id = a.user_id
+             LEFT JOIN comptes_acces ca_admin ON ca_admin.id = a.original_user_id
+             WHERE a.comment LIKE ?
+             ORDER BY a.activity_date, a.id",
+            array(array('type' => 's', 'value' => '%' . addcslashes($code_match, '\\%_') . '%')));
+        // un code peut en préfixer un autre (…_02 / …_021) : on exige qu'il
+        // ne soit pas suivi d'un caractère de code
+        $code = '/' . preg_quote($code_match, '/') . '(?![\w-])/u';
+        $events = array();
+        foreach ($activities as $activity) {
+            if (!preg_match($code, (string)$activity['comment'])) {
+                continue;
+            }
+            $events[] = array(
+                'id' => (int)$activity['id'],
+                'day' => $activity['day'],
+                'time' => $activity['time'],
+                'type' => self::journal_type((string)$activity['comment']),
+                'comment' => $activity['comment'],
+                'team' => $activity['team'],
+                'login' => $activity['login'],
+                'acting_admin' => $activity['acting_admin'],
+            );
+        }
+        return array('code_match' => $code_match, 'events' => $events);
+    }
+
+    /** Famille d'une action du journal, pour l'icône et les filtres (#555). */
+    public static function journal_type(string $comment): string
+    {
+        return match (true) {
+            str_starts_with($comment, 'Présents') => 'players',
+            str_starts_with($comment, 'Signature annulée'), (bool)preg_match('/^(Fiche équipes|Feuille de match) signée/u', $comment) => 'signature',
+            str_starts_with($comment, 'Report'), str_starts_with($comment, 'Date de report') => 'report',
+            str_contains($comment, 'a vu sa date modifiée') => 'date',
+            str_starts_with($comment, 'Match ') && (str_contains($comment, ' modifié') || str_contains($comment, 'sans changement')),
+            str_starts_with($comment, 'Le match ') && str_contains($comment, 'a ete modifie') => 'score',
+            str_contains($comment, 'sanctionné') => 'sanction',
+            default => 'other',
+        };
     }
 
 

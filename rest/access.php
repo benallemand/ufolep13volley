@@ -167,6 +167,7 @@ return array(
         'refuseReport' => 'user',
         // chronologie de la demande de report (#498) : commission ou équipe du match
         'get_report_history' => 'user',
+        'get_match_journal' => 'admin',
         'getMatchPlayers' => 'user',
         'getMatchReadAccess' => 'user',
         'getMesMatches' => 'user',
