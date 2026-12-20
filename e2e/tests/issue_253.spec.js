@@ -43,6 +43,9 @@ test.describe('Issue #253 — Calendrier de la home en base', () => {
     async function openCalendar(page) {
         await page.goto('/pages/home.html#/home');
         await expect(page.getByText(`calendrier ${season}`)).toBeVisible({ timeout: 10000 });
+        // la home resserre la frise sur trois mois : les événements de test
+        // tombent en novembre, on demande la saison entière
+        await page.getByTestId('timeline-toggle').click();
     }
 
     test('la timeline affiche les événements lus en base', async ({ page }) => {

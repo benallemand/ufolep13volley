@@ -26,20 +26,36 @@ export default {
         events: { type: Array, default: () => [] },
         /** Saison affichée, '2025-2026'. */
         season: { type: String, required: true },
+        /**
+         * Vue resserrée (accueil) : du début du mois courant aux trois mois
+         * suivants, avec un bouton pour revenir à la saison entière.
+         */
+        compact: { type: Boolean, default: false },
+    },
+    data() {
+        return { showAll: false };
     },
     template: `
       <div class="w-full">
-        <h2 class="text-xl font-semibold text-primary mb-1">Calendrier {{ season }}</h2>
-        <p class="text-sm text-base-content/60 mb-4">Agenda de la commission</p>
+        <div class="flex flex-wrap items-end justify-between gap-2 mb-4">
+          <div>
+            <h2 class="text-xl font-semibold text-primary mb-1">Calendrier {{ season }}</h2>
+            <p class="text-sm text-base-content/60">Agenda de la commission<template v-if="isWindow"> · les trois prochains mois</template></p>
+          </div>
+          <button v-if="compact" type="button" class="btn btn-ghost btn-sm text-primary" data-testid="timeline-toggle"
+                  @click="showAll = !showAll">
+            {{ showAll ? 'Les trois prochains mois' : 'Toute la saison' }}
+          </button>
+        </div>
 
         <div v-if="rows.length === 0" class="text-center opacity-60 py-6">
-          Aucun événement au calendrier pour cette saison.
+          {{ isWindow ? 'Rien au calendrier ces trois prochains mois.' : 'Aucun événement au calendrier pour cette saison.' }}
         </div>
 
         <!-- Défilement horizontal sur petit écran : dix mois ne tiennent pas
              sur un téléphone, mieux vaut faire glisser que compresser. -->
         <div v-else class="overflow-x-auto">
-          <div class="min-w-[700px] pb-2">
+          <div class="pb-2" :class="isWindow ? 'min-w-[560px]' : 'min-w-[700px]'">
 
             <div class="flex border-b border-base-300 mb-1">
               <div class="w-40 md:w-52 shrink-0"></div>
@@ -88,27 +104,51 @@ export default {
       </div>
     `,
     computed: {
+        isWindow() {
+            return this.compact && !this.showAll;
+        },
         /** Bornes de la saison : du 1er septembre au 30 juin inclus. */
-        bounds() {
+        seasonBounds() {
             const start = seasonStart(this.season);
             const endYear = Number(this.season.slice(0, 4)) + 1;
             return { start, end: endYear + '-07-01' };
         },
+        /** Bornes affichées : la saison, ou trois mois à partir du mois courant. */
+        bounds() {
+            const season = this.seasonBounds;
+            if (!this.isWindow) {
+                return season;
+            }
+            const now = new Date();
+            let start = toIso(new Date(now.getFullYear(), now.getMonth(), 1));
+            if (start < season.start || start >= season.end) {
+                start = season.start;
+            }
+            const first = new Date(start + 'T00:00:00');
+            let end = toIso(new Date(first.getFullYear(), first.getMonth() + 3, 1));
+            if (end > season.end) {
+                end = season.end;
+            }
+            return { start, end };
+        },
         totalDays() {
             return this.daysBetween(this.bounds.start, this.bounds.end);
         },
-        /** Les dix mois de la saison, positionnés en pourcentage. */
+        /** Les mois affichés, positionnés en pourcentage. */
         months() {
             const out = [];
             const first = new Date(this.bounds.start + 'T00:00:00');
-            for (let i = 0; i < 10; i += 1) {
+            for (let i = 0; i < 12; i += 1) {
                 const from = new Date(first.getFullYear(), first.getMonth() + i, 1);
+                if (toIso(from) >= this.bounds.end) {
+                    break;
+                }
                 const to = new Date(first.getFullYear(), first.getMonth() + i + 1, 1);
                 out.push({
                     key: 'm' + i,
                     name: from.toLocaleDateString('fr-FR', { month: 'short' }),
                     left: this.position(toIso(from)),
-                    width: (this.daysBetween(toIso(from), toIso(to)) / this.totalDays) * 100,
+                    width: (this.daysBetween(toIso(from), toIso(to) < this.bounds.end ? toIso(to) : this.bounds.end) / this.totalDays) * 100,
                 });
             }
             return out;
@@ -133,6 +173,10 @@ export default {
             const order = [];
 
             for (const event of this.events) {
+                // hors des bornes affichées (vue resserrée) : rien à dessiner
+                if (event.endDate < this.bounds.start || event.startDate >= this.bounds.end) {
+                    continue;
+                }
                 const isPoint = event.endDate === event.startDate;
                 const id = isPoint ? '_rdv' : 'p-' + event.title;
                 if (!byId.has(id)) {
@@ -197,8 +241,11 @@ export default {
         decorate(event) {
             const detail = eventDetail(event);
             // Fin INCLUSIVE : une période du 3 au 10 occupe huit jours, pas sept.
-            const span = this.daysBetween(event.startDate, event.endDate) + 1;
-            const left = this.position(event.startDate);
+            // Rognée aux bornes affichées : une période commencée avant la
+            // fenêtre part du bord gauche.
+            const from = event.startDate < this.bounds.start ? this.bounds.start : event.startDate;
+            const span = this.daysBetween(from, event.endDate) + 1;
+            const left = this.position(from);
             // La largeur est bornée par la place restante : un événement mal
             // daté — saisi en juillet, ou avant le 1er septembre — verrait
             // sinon sa barre déborder du conteneur et casser la mise en page.
