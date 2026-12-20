@@ -45,6 +45,7 @@ class MatchJournalTest extends UfolepTestCase
     private function delete_test_data(): void
     {
         $this->sql->execute("DELETE FROM activity WHERE comment LIKE '%MJRNL\\_%'");
+        $this->sql->execute("DELETE FROM emails WHERE body LIKE '%MJRNL\\_%'");
         $this->sql->execute("DELETE FROM matches WHERE code_match LIKE 'MJRNL\\_%'");
         $this->sql->execute("DELETE FROM equipes WHERE nom_equipe LIKE 'mjrnl team %'");
         $this->sql->execute("DELETE FROM clubs WHERE nom LIKE 'mjrnl club %'");
@@ -120,6 +121,69 @@ class MatchJournalTest extends UfolepTestCase
             array_column($journal['events'], 'type'), 'le code MJRNL_011 ne doit pas en faire partie');
         self::assertSame('mjrnl team dom', $journal['events'][0]['team']);
         self::assertMatchesRegularExpression('/^\d{2}:\d{2}:\d{2}$/', $journal['events'][0]['time']);
+    }
+
+    private function add_email(string $subject, string $code, string $date): void
+    {
+        $this->sql->execute(
+            "INSERT INTO emails SET from_email = '', to_email = '', cc = '', bcc = '', subject = ?, body = ?,
+                creation_date = ?",
+            array(
+                array('type' => 's', 'value' => "[UFOLEP13VOLLEY] $subject"),
+                array('type' => 's', 'value' => "<p>Signature du match $code via le site internet.</p>"),
+                array('type' => 's', 'value' => $date),
+            ));
+    }
+
+    /**
+     * Avant le 18/11/2026, les signatures n'étaient pas journalisées : on les
+     * reprend des emails envoyés, avec l'équipe qui a signé en premier, puis
+     * l'autre pour le second email.
+     */
+    public function test_les_signatures_anciennes_sont_reprises_des_emails(): void
+    {
+        $this->add_email('Fiches équipes signées par mjrnl team ext', self::CODE, '2026-11-09 16:04:06');
+        $this->add_email('Fiches équipes signées', self::CODE, '2026-11-09 16:32:04');
+        $this->add_email('Feuille de match signée par mjrnl team dom', self::CODE, '2026-11-09 16:32:43');
+        $this->add_email('Feuille de match signée, questionnaire', self::CODE, '2026-11-09 17:04:59');
+        $this->add_email('Feuille de match signée par mjrnl team dom', 'MJRNL_011', '2026-11-09 16:40:00');
+        $this->sql->execute("INSERT INTO activity SET comment = ?, activity_date = '2026-11-09 16:32:36'", array(
+            array('type' => 's', 'value' => 'Le match MJRNL_01 a ete modifie')));
+
+        $this->connect_as_admin();
+        $events = $this->match_manager->get_match_journal($this->id_match)['events'];
+        self::assertSame(array(
+            'Fiche équipes signée pour mjrnl team ext',
+            'Fiche équipes signée pour mjrnl team dom (les deux équipes ont signé)',
+            'Le match MJRNL_01 a ete modifie',
+            'Feuille de match signée pour mjrnl team dom',
+            'Feuille de match signée pour mjrnl team ext (les deux équipes ont signé)',
+        ), array_column($events, 'comment'));
+        self::assertSame(array('email', 'email', 'activity', 'email', 'email'), array_column($events, 'source'));
+        self::assertSame('players', MatchMgr::journal_type('Les présents ont été renseignés pour le match MJRNL_01'));
+        self::assertSame('mjrnl team ext', $events[0]['team']);
+        self::assertSame('16:04:06', $events[0]['time']);
+        self::assertNull($events[0]['login']);
+    }
+
+    public function test_les_emails_ne_doublonnent_pas_une_signature_journalisee(): void
+    {
+        $this->add_email('Fiches équipes signées par mjrnl team ext', self::CODE, '2026-12-01 20:00:01');
+        $this->sql->execute("INSERT INTO activity SET comment = ?, activity_date = '2026-12-01 20:00:00'", array(
+            array('type' => 's', 'value' => 'Fiche équipes signée pour mjrnl team ext — match MJRNL_01')));
+
+        $this->connect_as_admin();
+        $events = $this->match_manager->get_match_journal($this->id_match)['events'];
+        self::assertSame(array('activity'), array_column($events, 'source'));
+    }
+
+    public function test_une_signature_simultanee_des_deux_equipes(): void
+    {
+        $this->add_email('Fiches équipes signées', self::CODE, '2026-11-09 16:32:04');
+        $this->connect_as_admin();
+        $events = $this->match_manager->get_match_journal($this->id_match)['events'];
+        self::assertSame(array('Fiche équipes signée par les deux équipes'), array_column($events, 'comment'));
+        self::assertNull($events[0]['team']);
     }
 
     public function test_le_journal_est_reserve_a_la_commission(): void

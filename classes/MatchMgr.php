@@ -926,12 +926,17 @@ class MatchMgr extends Generic
             throw new Exception("Seule la commission peut consulter le journal du match !", 403);
         }
         $rows = $this->sql_manager->execute(
-            "SELECT m.code_match FROM matches m WHERE m.id_match = ?",
+            "SELECT m.code_match, e_dom.nom_equipe AS equipe_dom, e_ext.nom_equipe AS equipe_ext
+             FROM matches m
+             LEFT JOIN equipes e_dom ON e_dom.id_equipe = m.id_equipe_dom
+             LEFT JOIN equipes e_ext ON e_ext.id_equipe = m.id_equipe_ext
+             WHERE m.id_match = ?",
             array(array('type' => 'i', 'value' => Generic::parse_id($id_match, 'identifiant de match'))));
         if (empty($rows)) {
             throw new Exception("Match introuvable !", 404);
         }
-        $code_match = (string)$rows[0]['code_match'];
+        $match = $rows[0];
+        $code_match = (string)$match['code_match'];
         $activities = $this->sql_manager->execute(
             "SELECT a.id, a.comment, DATE_FORMAT(a.activity_date, '%Y-%m-%d') AS day,
                     DATE_FORMAT(a.activity_date, '%H:%i:%s') AS time,
@@ -960,16 +965,113 @@ class MatchMgr extends Generic
                 'team' => $activity['team'],
                 'login' => $activity['login'],
                 'acting_admin' => $activity['acting_admin'],
+                'source' => 'activity',
             );
         }
+        $events = array_merge($events, $this->signature_events_from_emails($match, $events));
+        // tri stable : à la même seconde, l'historique avant l'email
+        usort($events, static fn($a, $b) => strcmp($a['day'] . $a['time'], $b['day'] . $b['time']));
         return array('code_match' => $code_match, 'events' => $events);
+    }
+
+    /**
+     * Signatures d'avant leur journalisation (18/11/2026), reprises des
+     * emails envoyés à chaque signature (#555). Seulement pour une fiche
+     * (équipes ou feuille de match) dont l'historique n'a aucune trace.
+     *
+     * Le premier email nomme l'équipe qui a signé (« … signées par X ») ;
+     * le second (« Fiches équipes signées », « Feuille de match signée,
+     * questionnaire ») part quand l'autre équipe signe à son tour. Le compte
+     * qui a signé n'est pas connu.
+     * @throws Exception
+     */
+    private function signature_events_from_emails(array $match, array $events): array
+    {
+        $code_match = (string)$match['code_match'];
+        $logged = array('team' => false, 'match' => false);
+        foreach ($events as $event) {
+            if ($event['type'] !== 'signature') {
+                continue;
+            }
+            if (str_contains($event['comment'], 'Fiche équipes')) {
+                $logged['team'] = true;
+            }
+            if (str_contains($event['comment'], 'Feuille de match')) {
+                $logged['match'] = true;
+            }
+        }
+        if ($logged['team'] && $logged['match']) {
+            return array();
+        }
+        $emails = $this->sql_manager->execute(
+            "SELECT id, subject, body, DATE_FORMAT(creation_date, '%Y-%m-%d') AS day,
+                    DATE_FORMAT(creation_date, '%H:%i:%s') AS time
+             FROM emails
+             WHERE (subject LIKE '%Fiches équipes signées%' OR subject LIKE '%Feuille de match signée%')
+               AND body LIKE ?
+             ORDER BY creation_date, id",
+            array(array('type' => 's', 'value' => '%' . addcslashes($code_match, '\\%_') . '%')));
+        $code = '/' . preg_quote($code_match, '/') . '(?![\w-])/u';
+        $labels = array('team' => 'Fiche équipes', 'match' => 'Feuille de match');
+        $first_signer = array('team' => null, 'match' => null);
+        $other = static function (?string $team) use ($match): ?string {
+            if ($team === null) {
+                return null;
+            }
+            if ($team === $match['equipe_dom']) {
+                return $match['equipe_ext'];
+            }
+            return $team === $match['equipe_ext'] ? $match['equipe_dom'] : null;
+        };
+        $result = array();
+        foreach ($emails as $email) {
+            if (!preg_match($code, (string)$email['body'])) {
+                continue;
+            }
+            $subject = html_entity_decode(trim((string)$email['subject']), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+            if (preg_match('/Fiches équipes signées par (.+)$/u', $subject, $m)) {
+                [$kind, $team, $both] = array('team', trim($m[1]), false);
+            } elseif (preg_match('/Fiches équipes signées$/u', $subject)) {
+                [$kind, $team, $both] = array('team', null, true);
+            } elseif (preg_match('/Feuille de match signée par (.+)$/u', $subject, $m)) {
+                [$kind, $team, $both] = array('match', trim($m[1]), false);
+            } elseif (preg_match('/Feuille de match signée, questionnaire$/u', $subject)) {
+                [$kind, $team, $both] = array('match', null, true);
+            } else {
+                continue;
+            }
+            if ($logged[$kind]) {
+                continue;
+            }
+            if ($both) {
+                $team = $other($first_signer[$kind]);
+                $comment = $team === null
+                    ? "{$labels[$kind]} signée par les deux équipes"
+                    : "{$labels[$kind]} signée pour $team (les deux équipes ont signé)";
+            } else {
+                $first_signer[$kind] = $team;
+                $comment = "{$labels[$kind]} signée pour $team";
+            }
+            $result[] = array(
+                'id' => 'email-' . $email['id'],
+                'day' => $email['day'],
+                'time' => $email['time'],
+                'type' => 'signature',
+                'comment' => $comment,
+                'team' => $team,
+                'login' => null,
+                'acting_admin' => null,
+                'source' => 'email',
+            );
+        }
+        return $result;
     }
 
     /** Famille d'une action du journal, pour l'icône et les filtres (#555). */
     public static function journal_type(string $comment): string
     {
         return match (true) {
-            str_starts_with($comment, 'Présents') => 'players',
+            str_starts_with($comment, 'Présents'), str_starts_with($comment, 'Les présents') => 'players',
             str_starts_with($comment, 'Signature annulée'), (bool)preg_match('/^(Fiche équipes|Feuille de match) signée/u', $comment) => 'signature',
             str_starts_with($comment, 'Report'), str_starts_with($comment, 'Date de report') => 'report',
             str_contains($comment, 'a vu sa date modifiée') => 'date',
