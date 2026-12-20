@@ -15,6 +15,7 @@ import MatchDayStep from "./pages/components/match/MatchDayStep.js";
 import ScoreStep from "./pages/components/match/ScoreStep.js";
 import SurveyStep from "./pages/components/match/SurveyStep.js";
 import ReportHistory from "./pages/components/match/ReportHistory.js";
+import MatchJournal from "./pages/components/match/MatchJournal.js";
 
 // Expose les libs en global pour les sous-composants qui les utilisent sans import
 window.axios = axios;
@@ -37,6 +38,7 @@ createApp({
         'score-step': ScoreStep,
         'survey-step': SurveyStep,
         'report-history': ReportHistory,
+        'match-journal': MatchJournal,
     },
     data() { return {
         id_match: (new URLSearchParams(window.location.search)).get('id_match'),
@@ -44,6 +46,8 @@ createApp({
         surveyData: {},
         // chronologie de la demande de report (#498)
         reportHistory: null,
+        // journal du match, pour la commission (#555)
+        journal: null,
         // ouverte une fois, la section « Report et date » le reste après une action
         reportSectionOpen: false,
         version: null,
@@ -248,8 +252,14 @@ createApp({
                     // la chronologie du report ne doit pas empêcher d'afficher le match
                     axios.get(`/rest/action.php/matchmgr/get_report_history?id_match=${this.id_match}`)
                         .catch(() => ({data: null})),
+                    // journal du match : réservé à la commission (#555)
+                    this.isAdmin
+                        ? axios.get(`/rest/action.php/matchmgr/get_match_journal?id_match=${this.id_match}`)
+                            .catch(() => ({data: null}))
+                        : Promise.resolve({data: null}),
                 ];
-                const [match, version, reportHistory] = await Promise.all(requests);
+                const [match, version, reportHistory, journal] = await Promise.all(requests);
+                this.journal = journal.data && Array.isArray(journal.data.events) ? journal.data : null;
                 this.matchData = match.data;
                 this.version = version.data.version;
                 this.reportHistory = reportHistory.data && Array.isArray(reportHistory.data.events)
