@@ -4,7 +4,9 @@
  * plus ancien au plus récent, groupée par jour, avec l'heure, l'équipe et le
  * compte qui a agi (et l'admin qui agissait « en tant que »).
  *
- * `journal` vient de `matchmgr/get_match_journal`.
+ * `journal` vient de `matchmgr/get_match_journal`. Les signatures d'avant leur
+ * journalisation (18/11/2026) sont reprises des emails envoyés
+ * (`source: 'email'`) : l'heure est celle de l'email, le compte n'est pas connu.
  */
 const TYPES = {
     players: {label: 'Présents', icon: 'fa-users', color: 'text-info'},
@@ -61,7 +63,9 @@ export default {
                 .replace(` — match ${code}`, '')
                 .replace(` pour le match ${code}`, '')
                 .replace(`Match ${code} `, 'Match ')
-                .replace(`Le match ${code} `, 'Le match ');
+                .replace(`Le match ${code} `, 'Le match ')
+                // avant #555, la modification n'était pas détaillée
+                .replace(/a ete modifie$/, 'a été modifié (détail non enregistré à l\'époque)');
         },
         isLong(event) {
             return this.text(event).length > 140;
@@ -94,7 +98,11 @@ export default {
                 <button v-if="isLong(event)" type="button" class="link link-primary text-xs" @click="toggle(event)">
                   {{ expanded[event.id] ? 'Réduire' : 'Voir tout' }}
                 </button>
-                <div class="text-xs opacity-70 mt-0.5">
+                <div v-if="event.source === 'email'" class="text-xs opacity-70 mt-0.5" data-testid="journal-from-email">
+                  <template v-if="event.team">Équipe {{ event.team }} · </template>
+                  <span class="italic">d'après l'email envoyé, compte non connu</span>
+                </div>
+                <div v-else class="text-xs opacity-70 mt-0.5">
                   <template v-if="event.team">Équipe {{ event.team }}</template>
                   <template v-else>Commission</template>
                   <template v-if="event.login"> · compte {{ event.login }}</template>
