@@ -1,4 +1,5 @@
-import {defineAsyncComponent} from 'vue';
+import AccountMenu from './AccountMenu.js';
+import ActingAsBanner from './ActingAsBanner.js';
 
 const CUPS = [
     {code_competition: 'c', code_competition_finals: 'cf', draw: '/cup-draw/m', libelle: 'Coupe Isoardi'},
@@ -16,8 +17,8 @@ const CUPS = [
  */
 export default {
     components: {
-        'account-menu': defineAsyncComponent(() => import('./AccountMenu.js')),
-        'acting-as-banner': defineAsyncComponent(() => import('./ActingAsBanner.js')),
+        'account-menu': AccountMenu,
+        'acting-as-banner': ActingAsBanner,
     },
     template: `
       <div class="bg-base-100 border-b border-base-content/10">

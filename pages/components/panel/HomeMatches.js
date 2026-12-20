@@ -6,8 +6,10 @@
  * L'onglet du jour n'existe que s'il y a des matchs aujourd'hui, et il est
  * alors ouvert par défaut, avec son lien vers le live score.
  *
- * Endpoints publics existants : matchmgr/getMatchesOfTheDay, getLastResults
- * (10 derniers jours), getWeekMatches (semaine en cours).
+ * Endpoints publics : matchmgr/getMatchesOfTheDay, getLastResultsSummary
+ * (six derniers résultats, colonnes affichées seulement), getWeekMatches.
+ * Chaque onglet a son squelette pendant le chargement, et un « Réessayer »
+ * en cas d'échec.
  */
 const LIMIT = 6;
 
@@ -47,7 +49,20 @@ export default {
         </div>
 
         <div v-else class="card bg-base-100 border border-base-300">
-          <ul class="divide-y divide-base-200">
+          <ul v-if="state[tab] === 'loading'" class="divide-y divide-base-200" aria-busy="true"
+              aria-label="Chargement des matchs" data-testid="home-matches-loading">
+            <li v-for="n in 4" :key="n" class="px-4 py-3 flex flex-col gap-1.5">
+              <div class="skeleton h-4" :class="n % 2 ? 'w-4/5' : 'w-3/4'"></div>
+              <div class="skeleton h-3 w-2/5"></div>
+            </li>
+          </ul>
+          <div v-else-if="state[tab] === 'failed'" role="alert" class="flex flex-wrap items-center gap-2 px-4 py-5 text-sm"
+               data-testid="home-matches-failed">
+            <i class="fas fa-circle-exclamation text-base-content/60"/>
+            <span>Impossible de charger les matchs.</span>
+            <button type="button" class="btn btn-sm btn-ghost text-primary" @click="load(tab)">Réessayer</button>
+          </div>
+          <ul v-else class="divide-y divide-base-200">
             <li v-for="match in rows" :key="match.id_match">
               <a :href="$url('/match.html?id_match=' + match.id_match)"
                  class="flex items-center gap-3 px-4 py-2.5 hover:bg-base-200/60" data-testid="home-match-row">
@@ -69,7 +84,7 @@ export default {
               </a>
             </li>
           </ul>
-          <p v-if="!rows.length" class="text-sm text-center text-base-content/60 py-6">
+          <p v-if="state[tab] === 'done' && !rows.length" class="text-sm text-center text-base-content/60 py-6">
             {{ tab === 'last' ? 'Aucun résultat ces dix derniers jours.' : 'Plus aucun match cette semaine.' }}
           </p>
           <router-link :to="tab === 'last' ? '/last-results' : '/week-matchs'"
@@ -83,6 +98,8 @@ export default {
     data() {
         return {
             tab: 'last',
+            // 'loading' | 'done' | 'failed', par source
+            state: {today: 'loading', last: 'loading', week: 'loading'},
             today: [],
             last: [],
             week: [],
@@ -111,6 +128,23 @@ export default {
         },
     },
     methods: {
+        load(source) {
+            const urls = {
+                today: '/rest/action.php/matchmgr/getMatchesOfTheDay',
+                last: '/rest/action.php/matchmgr/getLastResultsSummary',
+                week: '/rest/action.php/matchmgr/getWeekMatches',
+            };
+            this.state[source] = 'loading';
+            axios.get(urls[source]).then((r) => {
+                this[source] = this.list(r);
+                this.state[source] = 'done';
+                if (source === 'today' && this.today.length) {
+                    this.tab = 'today';
+                }
+            }).catch(() => {
+                this.state[source] = 'failed';
+            });
+        },
         list(response) {
             return Array.isArray(response.data) ? response.data : [];
         },
@@ -143,17 +177,8 @@ export default {
         },
     },
     created() {
-        axios.get('/rest/action.php/matchmgr/getMatchesOfTheDay').then((r) => {
-            this.today = this.list(r);
-            if (this.today.length) {
-                this.tab = 'today';
-            }
-        }).catch(() => {});
-        axios.get('/rest/action.php/matchmgr/getLastResults').then((r) => {
-            this.last = this.list(r);
-        }).catch(() => {});
-        axios.get('/rest/action.php/matchmgr/getWeekMatches').then((r) => {
-            this.week = this.list(r);
-        }).catch(() => {});
+        this.load('today');
+        this.load('last');
+        this.load('week');
     },
 };

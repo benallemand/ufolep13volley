@@ -57,6 +57,35 @@ test.describe('Accueil et menu', () => {
         await page.screenshot({ path: 'test-results/home-and-menu/visiteur.png', fullPage: true });
     });
 
+    test('chargement : squelettes pendant l\'attente, Réessayer après un échec', async ({ page }) => {
+        // agenda et matchs retenus le temps de voir les squelettes
+        let release;
+        const held = new Promise((resolve) => { release = resolve; });
+        for (const pattern of ['**/calendarevents/getCalendarEvents*', '**/matchmgr/getLastResultsSummary']) {
+            await page.route(pattern, async (route) => { await held; await route.continue(); });
+        }
+        // les nouvelles échouent une fois, puis répondent
+        let newsCalls = 0;
+        await page.route('**/news/getLastNews', (route) => (newsCalls++ === 0 ? route.abort() : route.continue()));
+
+        await page.goto('/pages/home.html#/home');
+        await expect(page.getByTestId('home-now-loading')).toBeVisible();
+        await expect(page.getByTestId('timeline-loading')).toBeVisible();
+        await expect(page.getByTestId('home-matches-loading')).toBeVisible();
+        await page.screenshot({ path: 'test-results/home-and-menu/chargement.png', fullPage: true });
+
+        const failed = page.getByTestId('news-failed');
+        await expect(failed).toBeVisible();
+        await failed.getByRole('button', { name: 'Réessayer' }).click();
+        await expect(failed).toHaveCount(0);
+        await expect(page.getByTestId('news-loading')).toHaveCount(0);
+
+        release();
+        await expect(page.getByTestId('home-now-loading')).toHaveCount(0);
+        await expect(page.getByTestId('home-matches-loading')).toHaveCount(0);
+        await expect(page.getByTestId('timeline-loading')).toHaveCount(0);
+    });
+
     test('responsable de club : un bouton de compte regroupe ses actions', async ({ page }) => {
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.goto('/pages/home.html#/login');

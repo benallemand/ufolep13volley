@@ -13,7 +13,19 @@ export default {
     template: `
       <section class="w-full">
         <h2 class="text-xl font-semibold text-primary mb-3">Dernières nouvelles</h2>
-        <div class="flex flex-col gap-2">
+        <div v-if="loading" class="flex flex-col gap-2" aria-busy="true" aria-label="Chargement des nouvelles"
+             data-testid="news-loading">
+          <div v-for="n in (limit || 3)" :key="n" class="card bg-base-100 border border-base-300 px-4 py-3 gap-2">
+            <div class="skeleton h-4" :class="n % 2 ? 'w-3/4' : 'w-11/12'"></div>
+            <div class="skeleton h-3 w-24"></div>
+          </div>
+        </div>
+        <div v-else-if="failed" role="alert" class="alert alert-soft text-sm" data-testid="news-failed">
+          <i class="fas fa-circle-exclamation"></i>
+          <span>Impossible de charger les nouvelles.</span>
+          <button type="button" class="btn btn-sm btn-ghost text-primary" @click="fetch">Réessayer</button>
+        </div>
+        <div v-else class="flex flex-col gap-2">
           <div v-for="item in visibleItems" :key="item.id"
                class="card bg-base-100 border border-base-300">
             <button type="button"
@@ -51,6 +63,8 @@ export default {
             items: [],
             openIds: [],
             showAll: false,
+            loading: true,
+            failed: false,
             fetchUrl: "/rest/action.php/news/getLastNews"
         };
     },
@@ -74,6 +88,8 @@ export default {
             }
         },
         fetch() {
+            this.loading = true;
+            this.failed = false;
             axios
                 .get(this.fetchUrl)
                 .then((response) => {
@@ -81,6 +97,10 @@ export default {
                 })
                 .catch((error) => {
                     console.error("Erreur lors du chargement:", error);
+                    this.failed = true;
+                })
+                .finally(() => {
+                    this.loading = false;
                 });
         },
     },

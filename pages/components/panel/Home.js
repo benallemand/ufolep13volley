@@ -1,5 +1,12 @@
-import { defineAsyncComponent } from 'vue';
 import { adaptCalendarEvents, currentSeason } from '../calendar/calendarData.js';
+// Imports directs, et non plus asynchrones : les blocs arrivent avec la page,
+// au lieu de télécharger chacun leur fichier une fois la home affichée.
+import HomeNow from './HomeNow.js';
+import HomeMatches from './HomeMatches.js';
+import PublicRegistrations from './PublicRegistrations.js';
+import News from '../table/News.js';
+import Photos from '../carousel/Photos.js';
+import SeasonTimeline from '../calendar/SeasonTimeline.js';
 
 /**
  * Page d'accueil.
@@ -21,19 +28,19 @@ const SHORTCUTS = [
 
 export default {
     components: {
-        'home-now': defineAsyncComponent(() => import('./HomeNow.js')),
-        'home-matches': defineAsyncComponent(() => import('./HomeMatches.js')),
-        'public-registrations': defineAsyncComponent(() => import('./PublicRegistrations.js')),
-        'news': defineAsyncComponent(() => import('../table/News.js')),
-        'photos': defineAsyncComponent(() => import('../carousel/Photos.js')),
+        'home-now': HomeNow,
+        'home-matches': HomeMatches,
+        'public-registrations': PublicRegistrations,
+        'news': News,
+        'photos': Photos,
         // Timeline de saison depuis #290, en remplacement d'AnnualCalendar.js :
         // l'agenda est fait de periodes longues, qui noyaient les grilles
         // mensuelles du composant precedent.
-        'season-timeline': defineAsyncComponent(() => import('../calendar/SeasonTimeline.js')),
+        'season-timeline': SeasonTimeline,
     },
     template: `
       <div class="w-full max-w-6xl mx-auto flex flex-col gap-8 px-2 py-6">
-        <home-now :events="importantEvents"/>
+        <home-now :events="importantEvents" :loading="eventsLoading" :failed="eventsFailed" @retry="fetch"/>
 
         <nav aria-label="Accès rapides" class="grid grid-cols-3 sm:grid-cols-6 gap-2" data-testid="home-shortcuts">
           <router-link v-for="s in shortcuts" :key="s.to" :to="s.to"
@@ -52,7 +59,8 @@ export default {
         </div>
 
         <public-registrations/>
-        <season-timeline :events="importantEvents" :season="currentSeason" compact/>
+        <season-timeline :events="importantEvents" :season="currentSeason" compact
+                         :loading="eventsLoading" :failed="eventsFailed" @retry="fetch"/>
         <photos/>
       </div>
     `,
@@ -62,6 +70,8 @@ export default {
             // Alimente depuis la base (issue #253) : ces evenements etaient
             // codes en dur ici, toute retouche demandait un deploiement.
             importantEvents: [],
+            eventsLoading: true,
+            eventsFailed: false,
             fetchUrl: "/rest/action.php/calendarevents/getCalendarEvents"
         };
     },
@@ -75,6 +85,8 @@ export default {
     },
     methods: {
         fetch() {
+            this.eventsLoading = true;
+            this.eventsFailed = false;
             axios
                 .get(this.fetchUrl, { params: { season: this.currentSeason } })
                 .then((response) => {
@@ -83,6 +95,10 @@ export default {
                 })
                 .catch((error) => {
                     console.error("Erreur lors du chargement du calendrier:", error);
+                    this.eventsFailed = true;
+                })
+                .finally(() => {
+                    this.eventsLoading = false;
                 });
         }
     },

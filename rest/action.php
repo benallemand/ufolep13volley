@@ -122,6 +122,14 @@ try {
     $action_name = $args[1];
     // Garde d'autorisation AVANT toute instanciation ou exécution (issue #268)
     assert_action_allowed($class_name, $action_name);
+    // Lectures publiques : session lue sans verrou, pour que les appels
+    // parallèles d'une même page ne s'attendent plus (ReadOnlySession)
+    require_once __DIR__ . '/../classes/ReadOnlySession.php';
+    $access_levels = require __DIR__ . '/access.php';
+    if (ReadOnlySession::eligible($_SERVER['REQUEST_METHOD'] ?? '', $class_name,
+        $access_levels[$class_name][$action_name] ?? '')) {
+        ReadOnlySession::start();
+    }
     switch ($class_name) {
         case 'activity':
             require_once __DIR__ . "/../classes/Activity.php";

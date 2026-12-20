@@ -31,7 +31,11 @@ export default {
          * suivants, avec un bouton pour revenir à la saison entière.
          */
         compact: { type: Boolean, default: false },
+        /** Agenda en cours de chargement, ou en échec (la home le fournit). */
+        loading: { type: Boolean, default: false },
+        failed: { type: Boolean, default: false },
     },
+    emits: ['retry'],
     data() {
         return { showAll: false };
     },
@@ -48,7 +52,21 @@ export default {
           </button>
         </div>
 
-        <div v-if="rows.length === 0" class="text-center opacity-60 py-6">
+        <div v-if="loading" class="flex flex-col gap-3 py-2" aria-busy="true" aria-label="Chargement du calendrier"
+             data-testid="timeline-loading">
+          <div v-for="n in 5" :key="n" class="flex items-center gap-3">
+            <div class="skeleton h-3 w-40 md:w-52 shrink-0"></div>
+            <div class="skeleton h-4" :style="{ width: (20 + (n * 37) % 50) + '%', marginLeft: ((n * 23) % 30) + '%' }"></div>
+          </div>
+        </div>
+
+        <div v-else-if="failed" role="alert" class="alert alert-soft text-sm">
+          <i class="fas fa-circle-exclamation"/>
+          <span>Impossible de charger le calendrier.</span>
+          <button type="button" class="btn btn-sm btn-ghost text-primary" @click="$emit('retry')">Réessayer</button>
+        </div>
+
+        <div v-else-if="rows.length === 0" class="text-center opacity-60 py-6">
           {{ isWindow ? 'Rien au calendrier ces trois prochains mois.' : 'Aucun événement au calendrier pour cette saison.' }}
         </div>
 
@@ -98,7 +116,7 @@ export default {
           </div>
         </div>
 
-        <p v-if="rows.length > 0" class="text-xs opacity-60 mt-3 text-center">
+        <p v-if="!loading && !failed && rows.length > 0" class="text-xs opacity-60 mt-3 text-center">
           Barre = période · losange = rendez-vous ponctuel. Survolez pour le détail.
         </p>
       </div>
