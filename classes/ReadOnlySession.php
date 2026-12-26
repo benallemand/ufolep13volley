@@ -19,6 +19,13 @@
  * `@session_start()` suivant, sans fichier ni verrou, et qui ignore toute
  * écriture. Les classes n'ont pas à changer.
  *
+ * AUCUN COOKIE
+ *
+ * Une lecture ne pose jamais de `PHPSESSID`, ni nouveau, ni rappel de celui
+ * reçu. Les appels de la home partent en parallèle : une réponse arrivée après
+ * une connexion remettait l'ancien identifiant à la place du nouveau, et
+ * l'utilisateur se retrouvait déconnecté.
+ *
  * Réservé aux actions qui n'écrivent pas en session : toutes les écritures
  * vivent dans `UserManager` (connexion, bascules, déconnexion), exclu par
  * `eligible()`, et la reconnexion « se souvenir de moi » (#544) a lieu dans le
@@ -41,18 +48,23 @@ final class ReadOnlySession
         if (PHP_SAPI === 'cli') {
             return;
         }
+        $id = $_COOKIE[session_name()] ?? '';
         if (session_status() === PHP_SESSION_ACTIVE) {
-            // ouverte par la reconnexion automatique : ce qu'elle a posé est gardé
+            // ouverte par la reconnexion automatique : ce qu'elle a posé est
+            // gardé, et son cookie est déjà dans la réponse
+            $id = session_id();
             session_write_close();
         }
-        if (session_status() !== PHP_SESSION_NONE || empty($_COOKIE[session_name()])) {
-            // sans cookie, chaque appel a sa propre session : aucun verrou partagé
-            return;
+        // plus aucun cookie de session à partir d'ici : l'identifiant reçu est
+        // donc donné à PHP explicitement
+        ini_set('session.use_cookies', '0');
+        $data = array();
+        if (is_string($id) && preg_match('/^[a-zA-Z0-9,-]{1,256}$/', $id)) {
+            session_id($id);
+            if (@session_start(['read_and_close' => true])) {
+                $data = $_SESSION ?? array();
+            }
         }
-        if (!@session_start(['read_and_close' => true])) {
-            return;
-        }
-        $data = $_SESSION ?? array();
         // les données sont resservies sérialisées par nous : le format du
         // fichier de session n'est jamais réécrit (écritures ignorées)
         ini_set('session.serialize_handler', 'php_serialize');
