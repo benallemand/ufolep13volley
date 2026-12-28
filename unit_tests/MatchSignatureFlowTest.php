@@ -70,6 +70,8 @@ class MatchSignatureFlowTest extends UfolepTestCase
         $this->sql->execute("DELETE FROM joueur_equipe WHERE id_joueur IN (SELECT id FROM joueurs WHERE nom = 'Issue490')");
         $this->sql->execute("DELETE FROM joueurs WHERE nom = 'Issue490'");
         $this->sql->execute("DELETE FROM photos WHERE path_photo = 'players_pics/issue490_absent_du_disque.jpg'");
+        $this->sql->execute("DELETE FROM users_teams WHERE user_id IN (SELECT id FROM comptes_acces WHERE login = 'issue490_derby')");
+        $this->sql->execute("DELETE FROM comptes_acces WHERE login = 'issue490_derby'");
         $this->sql->execute("DELETE FROM equipes WHERE nom_equipe LIKE 'issue490 %'");
         $this->sql->execute("DELETE FROM clubs WHERE nom LIKE 'issue490 club %'");
         $this->sql->execute("DELETE FROM gymnase WHERE nom = 'issue490 court'");
@@ -377,5 +379,78 @@ class MatchSignatureFlowTest extends UfolepTestCase
         self::assertSame(array('Présents de issue490 ext : la commission ajoute ext1 Issue490 — match ISS490'),
             $this->activity_of('ext'));
         self::assertSame(1, $this->emails_to_ext());
+    }
+
+    // --- Derby : un même compte est responsable des deux équipes du match
+
+    /** Connecte un responsable des deux équipes, avec $id_equipe pour équipe courante. */
+    private function as_leader_of_both(int $id_equipe): void
+    {
+        $rows = $this->sql->execute("SELECT id FROM comptes_acces WHERE login = 'issue490_derby'");
+        $id_user = (int)($rows[0]['id'] ?? 0);
+        if ($id_user === 0) {
+            $id_user = (int)$this->sql->execute(
+                "INSERT INTO comptes_acces SET login = 'issue490_derby', email = 'issue490_derby@test.fr'");
+            foreach ($this->team as $id_team) {
+                $this->sql->execute("INSERT INTO users_teams SET user_id = ?, team_id = ?", array(
+                    array('type' => 'i', 'value' => $id_user),
+                    array('type' => 'i', 'value' => $id_team),
+                ));
+            }
+        }
+        $this->connect_as_team_leader($id_equipe);
+        $_SESSION['id_user'] = $id_user;
+    }
+
+    public function test_derby_chaque_signature_vaut_pour_l_equipe_courante(): void
+    {
+        $this->match_manager->manage_match_players($this->id_match, $this->players_dom_ext());
+        $this->set_flags(array('set_1_dom' => 25, 'set_2_dom' => 25, 'set_3_dom' => 25));
+
+        $this->as_leader_of_both($this->team['ext']);
+        $this->call(fn() => $this->match_manager->sign_team_sheet($this->id_match));
+        $this->call(fn() => $this->match_manager->sign_match_sheet($this->id_match));
+        self::assertSame(array('td' => 0, 'te' => 1, 'md' => 0, 'me' => 1), $this->flags());
+
+        // l'autre équipe a signé : ce n'est pas « Signature déjà effectuée »
+        $this->as_leader_of_both($this->team['dom']);
+        $this->call(fn() => $this->match_manager->sign_team_sheet($this->id_match));
+        $this->call(fn() => $this->match_manager->sign_match_sheet($this->id_match));
+        self::assertSame(array('td' => 1, 'te' => 1, 'md' => 1, 'me' => 1), $this->flags());
+    }
+
+    public function test_derby_l_equipe_exterieure_signe_apres_l_equipe_a_domicile(): void
+    {
+        $this->match_manager->manage_match_players($this->id_match, $this->players_dom_ext());
+        $this->set_flags(array('set_1_dom' => 25, 'set_2_dom' => 25, 'set_3_dom' => 25,
+            'is_sign_team_dom' => 1, 'is_sign_match_dom' => 1));
+        $this->as_leader_of_both($this->team['ext']);
+        $this->call(fn() => $this->match_manager->sign_team_sheet($this->id_match));
+        $this->call(fn() => $this->match_manager->sign_match_sheet($this->id_match));
+        self::assertSame(array('td' => 1, 'te' => 1, 'md' => 1, 'me' => 1), $this->flags());
+    }
+
+    public function test_derby_on_annule_la_signature_de_l_equipe_courante(): void
+    {
+        $this->set_flags(array('is_sign_team_dom' => 1, 'is_sign_team_ext' => 1));
+        $this->as_leader_of_both($this->team['ext']);
+        $this->call(fn() => $this->match_manager->unsign_team_sheet($this->id_match));
+        self::assertSame(1, $this->flags()['td']);
+        self::assertSame(0, $this->flags()['te']);
+    }
+
+    public function test_derby_sans_equipe_du_match_selectionnee_la_signature_est_refusee(): void
+    {
+        $this->match_manager->manage_match_players($this->id_match, $this->players_dom_ext());
+        // équipe courante : une troisième équipe, qui ne joue pas ce match
+        $this->as_leader_of_both(0);
+        try {
+            $this->match_manager->sign_team_sheet($this->id_match);
+            self::fail('Le serveur ne doit pas choisir une équipe à la place du responsable');
+        } catch (Exception $e) {
+            self::assertSame(409, $e->getCode());
+            self::assertStringContainsString('responsable des deux équipes', $e->getMessage());
+        }
+        self::assertSame(0, $this->flags()['td'] + $this->flags()['te']);
     }
 }

@@ -401,8 +401,13 @@ class MatchMgr extends Generic
     }
 
     /**
-     * Retourne l'ID de l'équipe de l'utilisateur connecté qui participe au match,
-     * ou null si aucune de ses équipes ne participe.
+     * L'équipe au nom de laquelle le compte connecté agit sur ce match, ou null
+     * si aucune de ses équipes ne le joue.
+     *
+     * L'équipe COURANTE de la session passe d'abord : quand un compte est
+     * responsable des deux équipes (derby d'un même club), c'est la seule
+     * indication de celle pour laquelle il agit. Prendre l'équipe à domicile
+     * d'office empêchait de signer pour l'autre (« Signature déjà effectuée »).
      * @param array $match
      * @return int|null
      * @throws Exception
@@ -410,13 +415,26 @@ class MatchMgr extends Generic
     private function getUserTeamIdForMatch(array $match): ?int
     {
         $teamIds = $this->getMyAllowedTeamIds();
-        if (in_array((int)$match['id_equipe_dom'], $teamIds, true)) {
-            return (int)$match['id_equipe_dom'];
+        $mine = array_values(array_intersect(
+            array((int)$match['id_equipe_dom'], (int)$match['id_equipe_ext']), $teamIds));
+        $current = (int)($_SESSION['id_equipe'] ?? 0);
+        return in_array($current, $mine, true) ? $current : ($mine[0] ?? null);
+    }
+
+    /**
+     * Une signature engage une équipe : le serveur ne choisit pas à la place
+     * d'un compte responsable des deux équipes. Même règle que les reports
+     * (get_report_acting_team_id) et que `actingTeamId` dans la page du match.
+     * @throws Exception 409 si aucune des deux n'est l'équipe courante
+     */
+    private function assert_signing_team_chosen(array $match): void
+    {
+        $match_teams = array((int)$match['id_equipe_dom'], (int)$match['id_equipe_ext']);
+        if (count(array_intersect($match_teams, $this->getMyAllowedTeamIds())) === 2
+            && !in_array((int)($_SESSION['id_equipe'] ?? 0), $match_teams, true)) {
+            throw new Exception("Vous êtes responsable des deux équipes de ce match : sélectionnez dans le menu "
+                . "l'équipe au nom de laquelle vous agissez.", 409);
         }
-        if (in_array((int)$match['id_equipe_ext'], $teamIds, true)) {
-            return (int)$match['id_equipe_ext'];
-        }
-        return null;
     }
 
     /**
@@ -2367,6 +2385,9 @@ class MatchMgr extends Generic
         $userTeamId = $this->getUserTeamIdForMatch($match);
         if (!UserManager::is_connected()) {
             throw new Exception("Utilisateur non connecté !");
+        }
+        if (in_array($function_name, array('sign_team_sheet', 'sign_match_sheet', 'unsign_team_sheet', 'unsign_match_sheet'), true)) {
+            $this->assert_signing_team_chosen($match);
         }
         switch ($function_name) {
             case 'certify_match':
