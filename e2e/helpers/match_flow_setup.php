@@ -7,6 +7,8 @@
  *   l'équipe à domicile ;
  * - `?action=as&side=dom|ext` : bascule la session sur le responsable de
  *   l'autre équipe (même navigateur, même cookie) ;
+ * - `?action=both` : bascule la session sur un compte responsable des deux
+ *   équipes, sans équipe courante parmi elles (derby d'un même club) ;
  * - `?action=admin` : bascule la session sur un administrateur qui ne joue
  *   pas le match, la commission (#498) ;
  * - `?action=touch` : l'« autre équipe » enregistre un présent de plus,
@@ -54,6 +56,8 @@ function teardown(SqlManager $sql): void
     $sql->execute("DELETE FROM photos WHERE path_photo = 'players_pics/e2e490.jpg'");
     $sql->execute("DELETE FROM creneau WHERE id_equipe IN (SELECT id_equipe FROM equipes WHERE nom_equipe LIKE ?)",
         [['type' => 's', 'value' => PREFIX . ' %']]);
+    $sql->execute("DELETE FROM users_teams WHERE user_id IN (SELECT id FROM comptes_acces WHERE login = 'e2e490_derby')");
+    $sql->execute("DELETE FROM comptes_acces WHERE login = 'e2e490_derby'");
     $sql->execute("DELETE FROM equipes WHERE nom_equipe LIKE ?", [['type' => 's', 'value' => PREFIX . ' %']]);
     $sql->execute("DELETE FROM clubs WHERE nom LIKE ?", [['type' => 's', 'value' => PREFIX . ' club %']]);
     $sql->execute("DELETE FROM gymnase WHERE nom = ?", [['type' => 's', 'value' => PREFIX . ' gymnase']]);
@@ -101,6 +105,20 @@ try {
         $side = ($_GET['side'] ?? 'dom') === 'ext' ? 'ext' : 'dom';
         open_session($sql, (int)$match["id_equipe_$side"]);
         echo json_encode(['success' => true, 'side' => $side, 'session_id' => session_id()]);
+        exit;
+    }
+    if ($action === 'both') {
+        $match = match_row($sql);
+        $id_user = (int)$sql->execute(
+            "INSERT INTO comptes_acces SET login = 'e2e490_derby', email = 'e2e490_derby@test.local'");
+        foreach (['dom', 'ext'] as $side) {
+            $sql->execute("INSERT INTO users_teams SET user_id = ?, team_id = ?",
+                [['type' => 'i', 'value' => $id_user], ['type' => 'i', 'value' => (int)$match["id_equipe_$side"]]]);
+        }
+        open_session($sql, 0);
+        $_SESSION['id_user'] = $id_user;
+        $_SESSION['login'] = 'e2e490_derby';
+        echo json_encode(['success' => true]);
         exit;
     }
     if ($action === 'admin') {

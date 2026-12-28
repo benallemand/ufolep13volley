@@ -432,8 +432,8 @@ class MatchMgr extends Generic
         $match_teams = array((int)$match['id_equipe_dom'], (int)$match['id_equipe_ext']);
         if (count(array_intersect($match_teams, $this->getMyAllowedTeamIds())) === 2
             && !in_array((int)($_SESSION['id_equipe'] ?? 0), $match_teams, true)) {
-            throw new Exception("Vous êtes responsable des deux équipes de ce match : sélectionnez dans le menu "
-                . "l'équipe au nom de laquelle vous agissez.", 409);
+            throw new Exception("Vous êtes responsable des deux équipes de ce match : choisissez, en haut de la page "
+                . "du match, celle pour laquelle vous agissez.", 409);
         }
     }
 

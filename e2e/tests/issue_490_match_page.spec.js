@@ -169,4 +169,43 @@ test.describe('Issue #490 — page de match unique', () => {
         await expect(page).toHaveURL(new RegExp(`match\\.html\\?id_match=${setup.id_match}#presents`), { timeout: 10000 });
         await expect(page.getByTestId('step-presents')).toBeVisible({ timeout: 15000 });
     });
+
+    test('derby : le responsable des deux équipes choisit pour laquelle il signe', async ({ page }) => {
+        test.setTimeout(120000);
+        for (const action of ['played', 'both']) {
+            const r = await page.request.get(`${HELPER}?action=${action}`);
+            expect(r.ok(), await r.text()).toBe(true);
+        }
+        await openPage(page);
+        const sheet = page.getByTestId('step-feuille');
+        const chooser = page.getByTestId('acting-team');
+        const signButton = page.getByRole('button', { name: 'Signer la feuille de match' });
+        const actFor = async (side) => {
+            await page.getByTestId(`act-for-${side}`).click();
+            await expect(page.getByTestId(`act-for-${side}`)).toHaveAttribute('aria-pressed', 'true', { timeout: 15000 });
+            await expect(page.locator('div.fixed .loading-spinner')).toHaveCount(0, { timeout: 20000 });
+        };
+
+        // aucune des deux n'est l'équipe courante : il faut choisir avant de signer
+        await expect(chooser).toContainText('Choisissez pour laquelle vous agissez');
+        await expect(signButton).toHaveCount(0);
+        await shot(page, 'derby-1-choisir');
+
+        await actFor('dom');
+        await confirmSign(page, 'sign_match_sheet', 'Signer la feuille de match');
+        await expect(sheet).toContainText('1/2 signée');
+
+        // l'autre équipe signe à son tour, sans « Signature déjà effectuée »
+        await actFor('ext');
+        await expect(chooser).toContainText('Vous agissez pour');
+        await expect(signButton).toBeVisible();
+        await shot(page, 'derby-2-equipe-exterieure');
+        await confirmSign(page, 'sign_match_sheet', 'Signer la feuille de match');
+        await expect(sheet).toContainText('2/2 signée');
+    });
+
+    test('le choix de l\'équipe n\'apparaît pas pour le responsable d\'une seule équipe', async ({ page }) => {
+        await openPage(page);
+        await expect(page.getByTestId('acting-team')).toHaveCount(0);
+    });
 });
