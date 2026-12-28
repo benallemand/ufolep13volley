@@ -4,7 +4,7 @@ import axios from 'axios';
 import Toastify from 'toastify-js';
 import { Notyf } from 'notyf';
 import {onSuccess, onError} from "./toaster.js";
-import {canAskReport, canAcceptReport, canRefuseReport, canGiveReportDate, canCommissionRefuseReport, isReportInProgress, isMyTeamInMatch, actingTeamId, postReportAction} from "./utils/reportUtils.js";
+import {canAskReport, canAcceptReport, canRefuseReport, canGiveReportDate, canCommissionRefuseReport, isReportInProgress, isMyTeamInMatch, managesBothTeams, actingTeamId, postReportAction} from "./utils/reportUtils.js";
 import {requireMatchAccess} from "./pages/components/auth/guard.js";
 import {STEP_KEYS, currentStep, matchState, nextSignatureStep, sideOf} from "./utils/signatureSteps.js";
 import MatchMenu from "./pages/components/match/MatchMenu.js";
@@ -126,7 +126,11 @@ createApp({
         },
         // admin qui ne joue pas ce match : il signe pour les deux équipes (#419)
         isCommission() {
-            return this.isAdmin && this.mySide === null;
+            return this.isAdmin && this.mySide === null && !this.managesBothTeams;
+        },
+        // derby : responsable des deux équipes, il choisit pour laquelle il agit
+        managesBothTeams() {
+            return !!this.matchData.id_match && managesBothTeams(this.matchData, this.user);
         },
         state() {
             return matchState(this.matchData);
@@ -316,6 +320,23 @@ createApp({
                         return this.reloadData();
                     }
                 });
+        },
+        /** Derby : change l'équipe courante du compte, comme le menu de son espace. */
+        async actFor(side) {
+            if (side === this.mySide) return;
+            const formData = new FormData();
+            formData.append('id_equipe', this.matchData[`id_equipe_${side}`]);
+            this.isLoading = true;
+            try {
+                await axios.post('/rest/action.php/usermanager/switchCurrentUserTeam', formData);
+                await this.fetchUserDetails();
+                this.openStep = null;
+                await this.reloadData();
+            } catch (error) {
+                onError(this, error);
+            } finally {
+                this.isLoading = false;
+            }
         },
         savePlayers({player_ids, reinforcements}) {
             this.post('manage_match_players', {player_ids, reinforcements});

@@ -35,6 +35,21 @@
         </p>
     </header>
 
+    <!-- derby : le compte est responsable des deux équipes, il choisit pour laquelle il agit -->
+    <div v-if="managesBothTeams" data-testid="acting-team"
+         :class="['mb-4', 'rounded-box', 'border', 'p-3', 'text-center', mySide ? 'border-base-300' : 'border-warning border-2']">
+        <p id="acting-team-label" class="text-sm mb-2">
+            Vous gérez les deux équipes. {{ mySide ? 'Vous agissez pour :' : 'Choisissez pour laquelle vous agissez :' }}
+        </p>
+        <div class="flex flex-col sm:flex-row justify-center gap-2" role="group" aria-labelledby="acting-team-label">
+            <button v-for="side in ['dom', 'ext']" :key="side" type="button" :data-testid="'act-for-' + side"
+                    :class="['btn', 'btn-sm', side === mySide ? 'btn-primary' : 'btn-outline']"
+                    :aria-pressed="side === mySide ? 'true' : 'false'" @click="actFor(side)">
+                <i v-if="side === mySide" class="fa-solid fa-check" aria-hidden="true"></i>{{ matchData['equipe_' + side] }}
+            </button>
+        </div>
+    </div>
+
     <div v-if="nextStep" role="status" data-testid="next-step" :class="['alert', 'mb-4', nextStepClass]">
         <i :class="['fa-solid', nextStep.icon]" aria-hidden="true"></i>
         <div>

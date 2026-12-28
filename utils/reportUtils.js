@@ -16,6 +16,12 @@ export function isMyTeamInMatch(match, user) {
     return ids.includes(Number(match.id_equipe_dom)) || ids.includes(Number(match.id_equipe_ext));
 }
 
+/** Derby d'un même club : le compte est responsable des deux équipes du match. */
+export function managesBothTeams(match, user) {
+    const ids = myTeamIds(user);
+    return ids.includes(Number(match.id_equipe_dom)) && ids.includes(Number(match.id_equipe_ext));
+}
+
 /**
  * L'équipe au nom de laquelle le compte agit sur ce match : l'équipe courante
  * si elle le joue, sinon celle du compte qui le joue ; null s'il n'en joue
